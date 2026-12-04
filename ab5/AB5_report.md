@@ -138,7 +138,7 @@ $M(2),M(3),M(4)$ 是 exact；$\overline M(5),\overline M(6)$ 是 G8 的遞迴上
 | 9 | `solver2`、`abgen`、`abpc` | 第一階段 numpy 檢查器 VERIFIED | `strategy.c`；`abpc search` | 同上（兩棵樹） |
 | 10 | `abpc` | `verify_refutation.py` VERIFIED | `abpc class`（分類別、有預算）＋`merge_trees.py` | 同上 |
 
-`abgen.c` 是第一階段寫的另一支通用程式，用 S1、S2 與 capacity（R1），沒有 S3 與 cache，與 `abpc.c` 不共用搜尋程式碼；它對 $c=5,6,7$ 的輸出在 `out/abgen_crosscheck.log`。$c=5,6,7$ 的下界沒有 certificate 檔，依賴的是兩支程式的一致。所有檢查器都是 Python，與 C 程式不共用程式碼，但都出自同一位作者，彼此不算獨立；這不是 formal proof。
+`abgen.c` 是第一階段寫的另一支通用程式，用 S1、S2 與 capacity（R1），沒有 S3 與 cache，與 `abpc.c` 不共用搜尋程式碼；它對 $c=5,6,7$ 的輸出在 `out/abgen_crosscheck.log`。$c=5,6,7$ 的下界 certificate 是 `out/refutation_5_5_1A4B_k4.cert`、`out/refutation_5_6_0A4B_k4.cert`、`out/refutation_5_7_0A3B_k4.cert`（第一手的該回應類在 4 手內解不完），由 `verify_refutation.py`（第六個參數 `4`）檢查；兩支程式的結果與之一致。所有檢查器都是 Python，與 C 程式不共用程式碼，但都出自同一位作者，彼此不算獨立；這不是 formal proof。
 
 ## 4. Plateau 內的難度不對稱【觀察】
 
@@ -396,7 +396,7 @@ python3 verify_strategy.py 5 10 ../out/strategy_5_10.txt
 
 **限制**
 
-- 所有精確值都是電腦輔助的結果。下界依賴 exhaustive search 的程式正確性；$c=8,9,10$ 有獨立檢查器，$c=5,6,7$ 與 $p=6,7$ 依賴兩支程式一致，$(5,11)$ 的下界只有單一實作加一項驗算。沒有任何一項經過 Lean 或其他 proof assistant 驗證。
+- 所有精確值都是電腦輔助的結果。下界依賴 exhaustive search 的程式正確性；$c=5,\dots,10$ 有獨立檢查器（$c=5,6,7$ 的 certificate 尚未由另一套工具檢查），$p=6,7$ 依賴兩支程式一致，$(5,11)$ 的下界只有單一實作加一項驗算。沒有任何一項經過 Lean 或其他 proof assistant 驗證。
 - 所有計算都在 2 核、約 8 GB 的容器上完成；$(5,8)$ 的反證時間、$(5,11)$ 是否可行等判斷都以這個規模為準。
 - 策略樹只保證最壞情況的手數，沒有對平均手數做最佳化；表中的平均值只是這些樹的平均，不是 average-case 的最佳值。
 - 文獻搜尋的範圍見 §9 的 Coverage。

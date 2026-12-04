@@ -36,7 +36,7 @@ checkers for the five-peg case, `p = 5`, `5 ≤ c ≤ 10`.
 | `ab-proof` 的策略 certificate，`c = 5,…,9` | `ab5/src/verify_strategy.py`（轉換記號後） | 最壞 6、6、6、7、7 手 |
 | `ab5` 的下界 certificate，`c = 8, 10` | `ab5/src/verify_refutation.py`、`abverify lower` | 兩者皆 VERIFIED |
 | `ab5`／`ab59` 的下界 certificate，`c = 9` | `ab59/src/verify_refutation.py`、`abverify lower` | 兩者皆 VERIFIED |
-| 下界，`c = 5, 6, 7` | 兩支 solver（`abpc`、`abgen`）結果一致 | 沒有 certificate 檔 |
+| 下界，`c = 5, 6, 7` | `ab5/src/verify_refutation.py`（剩 4 手的格式） | 通過；尚未由另一套工具交叉驗證 |
 | 下界，`c = 11`（`ab ≥ 7`） | `abpc`，加一項不使用對稱性的獨立驗算 | 單一實作 |
 | `ab-proof` 的下界 certificate（`ab-proof/results/`） | — | 尚未由另一套工具交叉驗證 |
 

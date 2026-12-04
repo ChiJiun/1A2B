@@ -1,0 +1,7 @@
+AB(5,6): N=720, 10 responses  [0s]
+|Stab(g1)|=120, 19 orbits of second guesses  [0s]
+m2: {'0A4B': 10, '0A5B': 5, '1A3B': 10, '1A4B': 5, '2A2B': 10, '2A3B': 4, '3A1B': 7, '3A2B': 4, '4A0B': 4}
+m3: {'0A4B': 59, '0A5B': 19, '1A3B': 56, '1A4B': 18, '2A2B': 46, '2A3B': 13, '3A1B': 19, '3A2B': 9, '4A0B': 5}
+M(3)=60  M(4)=245  [0s]
+VERIFIED: in AB(5,6) the class 0A4B (265 codes) of the first guess cannot be finished within 4 further guesses.
+  second-guess orbits: 19 (18 by |cell|>m3, 1 non-splitting, 0 by the log); third-guess lines checked: 0 size-cap, 0 non-splitting, 0 exhaustive  [0s]

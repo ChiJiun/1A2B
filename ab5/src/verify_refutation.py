@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Independent checker (numpy) for a refutation log written by `abpc class A B 5 0 0 ...`:
-   claim: in AB(p,c), the class C(g1,(A,B)) of the first guess g1=(1,..,p) cannot be finished within 5 further guesses.
-usage: python3 verify_refutation.py P C CERTFILE A B
+"""Independent checker (numpy) for a refutation log written by `abpc class A B K 0 0 ...`, K = 5 (default) or 4:
+   claim: in AB(p,c), the class C(g1,(A,B)) of the first guess g1=(1,..,p) cannot be finished within K further guesses.
+usage: python3 verify_refutation.py P C CERTFILE A B [K]
+With K further guesses the cell of the second guess has K-1 left and the cell of the third guess has K-2 left, so
+  K=5: S means |cell3| > m3(r3), D means cell3 is not solvable in 3, an uncovered second guess needs a cell > M(4);
+  K=4: S means |cell3| > m2(r3), D means cell3 is not solvable in 2, an uncovered second guess needs a cell > m3(r2).
 Codes, feedback, the symmetry group, the capacities m2, m3, M(4) and every unsolvability claim are recomputed
 here from the definitions; the log only supplies witnesses (which cell of each 2nd and 3rd guess to look at)."""
 import sys, itertools, time
 import numpy as np
 t0 = time.time()
 P, C, cert, cA, cB = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+K = int(sys.argv[6]) if len(sys.argv) > 6 else 5
+assert K in (4, 5)
 codes = np.array(list(itertools.permutations(range(1, C + 1), P)), dtype=np.int64); N = len(codes)
 WIN = P * (P + 1)
 def sym(ch): return int(ch) if ch.isdigit() else ord(ch) - ord('A') + 10
@@ -103,9 +108,9 @@ for bl in blocks:
     assert cov.all(), "third guesses in the log do not cover all orbits"
     for g3, r3, kind in bl["lines"]:
         B3 = B2[F[g3, B2] == r3]
-        if kind == "S": assert len(B3) > m3[r3]; cntS += 1
+        if kind == "S": assert len(B3) > (m3 if K == 5 else m2)[r3]; cntS += 1
         elif kind == "N": assert r3 != WIN and len(B3) == len(B2) and len(B2) >= 2; cntN += 1     # non-splitting guess: never needed (monotonicity in k)
-        else: assert not solvable3(B3); cntD += 1
+        else: assert not (solvable3 if K == 5 else solvable2)(B3); cntD += 1
     covered2 |= orbit_of(g2)
     print(f"g2={name(g2)}: cell {fmt(bl['r2'])} ({len(B2)}) refuted for all {len(listed)} third-guess orbits (|Stab|={len(sub)})  [{time.time()-t0:.0f}s]", flush=True)
 nsize = nnon = 0
@@ -114,8 +119,9 @@ for g in reps2:
     cnt = np.bincount(F[g, S1], minlength=NR)
     if any(cnt[q] == n1 for q in resp if q != WIN): nnon += 1
     else:
-        assert any(cnt[q] > min(M4, len(cls[q])) for q in resp if q != WIN), f"second guess {name(g)} not covered"; nsize += 1
+        cap2 = (lambda q: min(M4, len(cls[q]))) if K == 5 else (lambda q: int(m3[q]))          # capacity of a second-guess cell with K-1 guesses left
+        assert any(cnt[q] > cap2(q) for q in resp if q != WIN), f"second guess {name(g)} not covered"; nsize += 1
     covered2 |= orbit_of(g)
 assert covered2.all()
-print(f"VERIFIED: in AB({P},{C}) the class {cA}A{cB}B ({n1} codes) of the first guess cannot be finished within 5 further guesses.")
-print(f"  second-guess orbits: {len(reps2)} ({nsize} by |cell|>M(4), {nnon} non-splitting, {len(reps2)-nsize-nnon} by the log); third-guess lines checked: {cntS} size-cap, {cntN} non-splitting, {cntD} exhaustive  [{time.time()-t0:.0f}s]")
+print(f"VERIFIED: in AB({P},{C}) the class {cA}A{cB}B ({n1} codes) of the first guess cannot be finished within {K} further guesses.")
+print(f"  second-guess orbits: {len(reps2)} ({nsize} by |cell|>{"M(4)" if K == 5 else "m3"}, {nnon} non-splitting, {len(reps2)-nsize-nnon} by the log); third-guess lines checked: {cntS} size-cap, {cntN} non-splitting, {cntD} exhaustive  [{time.time()-t0:.0f}s]")
