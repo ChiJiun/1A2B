@@ -117,6 +117,7 @@ def lower55_d4 : RawLowerCert := {
   }]
 }
 
+set_option maxRecDepth 10000
 /-- `maxCap 5 5 4 = 85 < 120 = P(5, 5)`: no adaptive strategy solves `AB(5, 5)` in 4 guesses. -/
 theorem ab_5_5_not_4 :
     ∀ strategy : Strategy 5 5, ∃ secret : Code 5 5, ¬ solvesWithin strategy secret 4 :=

@@ -50,7 +50,7 @@ g++ -std=c++17 -O3 -fopenmp verifier/verify.cpp -o abverify
 
 從 `verifier` 目錄執行 `lake build`。`ABGame.Spec` 定義合法碼、feedback、歷史、策略、最小預算和上下界量詞。 `ABGame.Checker` 證明策略機重放、明示下界 checker 及任意已證明 feedback 保持的雙射之 soundness。 `ABGame.TreeFile` 將策略檔接到重放 checker，透過 `mem_allCodes` 證明規格中的每個合法 secret 都被涵蓋。
 
-`lake build ABGame.Tests` 執行小型 kernel 降階測試。`lake build ABGame.Benchmark` 對原始策略檔執行 Lean 檢查並印出 `ab59_le` 的公理依賴。
+`lake build ABGame.Tests` 編譯小型回歸測試：有限資料檢查使用 kernel `decide`，涉及文字證書解析的案例改用 `native_decide`，因為 Lean 4.35 無法有效地 kernel-reduce 這些 `String` 運算。`ab11`、`lower12` 等測試定理因此不應描述為純 kernel 計算證明。`lake build ABGame.Benchmark` 對原始策略檔執行 Lean 檢查並印出 `ab59_le` 的公理依賴。
 
 - **一般化 soundness 定理。** 由 Lean kernel 檢查證明項。以 `#print axioms` 檢視所用的 Lean 邏輯公理。
 - **AB(5,9) 上界計算。** Benchmark 使用 `native_decide`。Lean kernel 檢查由 checker soundness 推得上界的證明項，接受 native 計算結果時另依賴 Lean 的編譯器、native evaluator 和執行環境。該依賴以生成的公理反映在 `#print axioms`。

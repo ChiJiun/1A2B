@@ -32,7 +32,16 @@ theorem feedback_relabel (f : Symbol c → Symbol c)
   have sameEq (x y : Symbol c) : (f x == f y) = (x == y) := by
     by_cases h : x = y
     · simp [h]
-    · simp [h, show f x ≠ f y from fun eq => h (injective eq)]
+    · have hxy : (x == y) = false := by
+        cases hbeq : (x == y) with
+        | false => rfl
+        | true => exact False.elim (h ((beq_iff_eq).mp hbeq))
+      have hfx : f x ≠ f y := fun eq => h (injective eq)
+      have hfxy : (f x == f y) = false := by
+        cases hbeq : (f x == f y) with
+        | false => rfl
+        | true => exact False.elim (hfx ((beq_iff_eq).mp hbeq))
+      rw [hxy, hfxy]
   have sameMem (x : Symbol c) : (s.val.map f).contains (f x) = s.val.contains x := by
     have mem : f x ∈ s.val.map f ↔ x ∈ s.val := by
       constructor
@@ -46,7 +55,7 @@ theorem feedback_relabel (f : Symbol c → Symbol c)
       (g.val.zip s.val).countP (fun (x, y) => x == y) := by
     apply List.countP_congr
     rintro ⟨x, y⟩ _
-    exact sameEq x y
+    simp only [sameEq]
   simp only [feedback, Code.relabel, zip_relabel, List.countP_map, Function.comp_def,
     exactCount, sameMem]
 
@@ -64,26 +73,33 @@ private theorem exact_eq_length_iff {c : Nat} (xs ys : List (Symbol c))
       by_cases same : x = y
       · subst y
         simpa [List.countP_cons] using ih ys tailLen
-      · have bounded := List.countP_le_length (p := fun (a, b) : Symbol c × Symbol c => a == b)
+      · have hxy : (x == y) = false := by
+          cases hbeq : (x == y) with
+          | false => rfl
+          | true => exact False.elim (same ((beq_iff_eq).mp hbeq))
+        have bounded := List.countP_le_length
+          (p := fun pair : Symbol c × Symbol c => pair.1 == pair.2)
           (l := xs.zip ys)
         simp only [List.length_zip, tailLen, Nat.min_self] at bounded
-        simp [List.countP_cons, same]
+        simp [List.countP_cons, hxy, same]
         omega
 
 theorem feedback_self (g : Code p c) : feedback g g = (p, 0) := by
   have hexact := (exact_eq_length_iff g.val g.val rfl).mpr rfl
   have hcommon : (g.val.countP fun x => g.val.contains x) = g.val.length :=
     List.countP_eq_length.mpr (fun _ h => List.contains_iff_mem.mpr h)
-  simp [feedback, hexact, hcommon, g.property.1]
+  simp only [feedback, hexact, hcommon, g.property.1, Nat.sub_self]
 
 theorem feedback_win_iff (g s : Code p c) : feedback g s = (p, 0) ↔ g = s := by
   constructor
   · intro h
     have exactCount := congrArg Prod.fst h
     change (g.val.zip s.val).countP (fun (x, y) => x == y) = p at exactCount
+    have exactCountLen : (g.val.zip s.val).countP (fun (x, y) => x == y) = g.val.length := by
+      omega
     apply Subtype.ext
-    rw [← g.property.1] at exactCount
-    exact (exact_eq_length_iff g.val s.val (g.property.1.trans s.property.1.symm)).mp exactCount
+    exact (exact_eq_length_iff g.val s.val
+      (g.property.1.trans s.property.1.symm)).mp exactCountLen
   · rintro rfl
     exact feedback_self g
 

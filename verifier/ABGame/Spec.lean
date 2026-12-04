@@ -142,7 +142,9 @@ def firstCode (h : p ≤ c) : Code p c :=
   let embed := fun i : Fin p => Fin.castLE h i
   ⟨(List.finRange p).map embed, by simp, by
     exact List.Pairwise.map embed (fun a b different eq =>
-      different (Fin.ext (congrArg Fin.val eq))) (List.nodup_finRange p)⟩
+      different (Fin.ext (by
+        simpa only [embed, Fin.val_castLE] using congrArg (fun x : Fin c => x.val) eq)))
+      (List.nodup_finRange p)⟩
 
 theorem upper_exists (h : p ≤ c) : Upper p c (allCodes p c).length := by
   refine ⟨fun hist => (allCodes p c)[hist.length]?.getD (firstCode h), fun secret => ?_⟩

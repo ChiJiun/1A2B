@@ -20,8 +20,8 @@ namespace ABVerify.Benchmark
 
 open ABVerify
 
-/-- Generic schema showing that any pair of certificates passing `checkUpper` and `checkLower`
-    immediately yields the three required benchmark theorems for `AB(5, c)`. -/
+/- Generic schema showing that any pair of certificates passing `checkUpper` and `checkLower`
+   immediately yields the three required benchmark theorems for `AB(5, c)`. -/
 section GenericBenchmark
 
 variable (c k : Nat) (hk : 1 ≤ k)
@@ -35,7 +35,7 @@ theorem ab_5_c_lower (hl : checkLower 5 c (k - 1) lCert = true) :
     ∀ strategy : Strategy 5 c, ∃ secret : Code 5 c, ¬ solvesWithin strategy secret (k - 1) :=
   checkLower_sound lCert hl
 
-theorem ab_5_c_exact (hu : checkUpper 5 c k uCert = true)
+theorem ab_5_c_exact (hk : 1 ≤ k) (hu : checkUpper 5 c k uCert = true)
     (hl : checkLower 5 c (k - 1) lCert = true) :
     AB 5 c = k :=
   verify_ab_exact hk uCert lCert hu hl
