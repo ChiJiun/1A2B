@@ -1,6 +1,6 @@
 # 文獻紀錄：AB(5,c) 的既有結果
 
-查核日期：2026-12-04。引用格式見同目錄的 `references.bib`。
+查核日期：2026-12-04（含 2025–2026 年的新文獻）。引用格式見同目錄的 `references.bib`。
 
 在這次查到的範圍內，沒有任何公開文獻給出 `ab(5,c)`（`c ≥ 6`）的精確值，也沒有任何 `p = 5` 的下界證明。已公開的只有兩件事：`ab(5,5) = 6`（[Jäger & Peczarski 2015](https://doi.org/10.1016/j.dam.2014.10.032)），以及五位數、十個數字的 7 手上界（一則 2013 年的貼文宣稱，2026 年有一份公開且可驗證的策略樹）。因此本專案的 `ab(5,6)`、`ab(5,7)`、`ab(5,8)`、`ab(5,9)` 四個值與 `ab(5,10) ≥ 7` 這個下界，目前都沒有找到先例。
 
@@ -43,13 +43,23 @@ p = 2 與 p = 3 的公式最早來自臺灣師範大學的一系列工作：2×n
 
 另有兩份工作碰到五位數但不涉及最壞情況的精確值。一篇會議論文以篩選、候選排序與機器學習等非決定性方法，報告五位數平均 5.7800 手、六位數平均 6.3999 手，摘要沒有最壞情況的數字（[Liu & Chen 2012](https://ah.lib.nccu.edu.tw/item?item_id=110905) (not read in full)；機構典藏紀錄所列的 DOI 無法解析，IEEE Xplore 也查不到這篇）。一篇 2022 年的網路文章以完全搜尋求出 3 位數十個數字為 7 手、4 位數六個數字為 5 手等小尺寸的結果，並說明最大的幾個尺寸因計算時間過長而略去；文中沒有五位數的值，它的完整結果表是圖片，這次沒有讀到（yasagureprog 2022，Qiita）。
 
+## 2026 年的新工作
+
+2026 年下半這個題目明顯變熱，但新出現的工作都沒有碰到五位數最壞情況的下界。除了上一節的策略樹（10 月），11 月 26 日有一份預印本在「每一手都必須是仍然可能的 secret」的限制下，求平均手數最少的決策樹：四位數的最佳總手數是 26,688（5,040 個 secret，允許首位為 0），並給出長度到四的精確平均值與長度到十的界（[Kim 2026](https://doi.org/10.5281/zenodo.24541919) (not read in full)）。它處理的是平均值，而且限制了可猜的集合，與本專案的最壞情況、任意猜測是不同的問題。不過它是第二階段（average-case）必須先讀的文獻，長度五的平均值的界很可能已經在裡面。
+
+同一天另一份預印本處理允許重複顏色的 Mastermind 的「只記得上一手」版本，確定了數個黑釘 Mastermind 的值，並附上策略表、檢查程式、Lean 檔與 certificate，也聲明了 AI 工具的使用方式（[Jung 2026](https://doi.org/10.5281/zenodo.24558403) (not read in full)）。題目與本專案不同，但它的發表形式正是本專案可以參照的先例：certificate、可重跑的檢查器、Lean，以及 AI 使用聲明。
+
+其餘 2026 年的工作不涉及最佳手數。兩篇 arXiv 預印本把 Bulls and Cows 當作語言模型的測試（[Kocakir & Ugurdag 2026](https://doi.org/10.48550/arXiv.2611.36717) (not read in full)；[Khizbullin & Pugh 2026](https://doi.org/10.48550/arXiv.2612.01210) (not read in full)）。前者用的是首位不為 0 的五位數，全文沒有關於最少手數的陳述，理論部分只引用 Knuth 對 Mastermind 的結果；後者是單字版本。只有黑釘回應的排列版 Mastermind 另有關於相鄰猜測限制的結果（[Subercaseaux 2026](https://doi.org/10.48550/arXiv.2601.19161) (not read in full)）。
+
+三份直接相關的公開成果集中出現在 2026 年 10 月到 11 月，所以「未見先例」有時效，投稿或公開預印本前需要重查一次。
+
 ## 相鄰但不同的問題
 
 以下工作常與本題一起被引用，但問題不同，結果不能直接搬用。
 
 只有黑釘回應的變體有自己的結果：`abb(2,c) = c`、`abb(3,c) = c + 1`，以及 p = 4 的界（[Jäger & Peczarski 2015](https://doi.org/10.1016/j.dam.2014.10.032)）；排列情形（c = p）的查詢複雜度另有專門的分析（[El Ouali et al. 2018](https://doi.org/10.3390/g9010002) (not read in full)）。靜態版本要求一次問完所有問題，有 p = 2、3 的最佳策略與一般的界（[Glazik et al. 2017](https://doi.org/10.1007/978-3-319-71147-8_28) (not read in full)；[Glazik et al. 2021](https://doi.org/10.1016/j.disc.2020.112253) (not read in full)；[Jäger & Drewes 2023](https://doi.org/10.1142/S1793830923500490) (not read in full)）。記憶體受限的 Mastermind 變體另有專文（[Jäger & Peczarski 2015b](https://doi.org/10.1016/j.tcs.2015.06.039) (not read in full)）。
 
-期望值方面，p = 2 的公式有自動化的證明（[Peczarski 2018](https://doi.org/10.48550/arXiv.1808.03849) (not read in full)），四位數的最佳平均值見上一節；另有一份 2026 年的預印本討論四位數、限制只能猜相容 code 的最佳平均（[Kim 2026](https://doi.org/10.5281/zenodo.24541919) (not read in full)）。Mastermind 各變體的查詢複雜度另有漸近分析（[Berger et al. 2018](https://doi.org/10.1016/j.disc.2017.11.004) (not read in full)；[Martinsson & Su 2023](https://doi.org/10.1017/S0963548323000366) (not read in full)）。允許重複顏色的 Mastermind 則是另一個碼空間（[Jäger & Peczarski 2009](https://doi.org/10.1016/j.ipl.2009.02.016) (not read in full)；[Ville 2013](https://doi.org/10.48550/arXiv.1305.1010)）。
+期望值方面，p = 2 的公式有自動化的證明（[Peczarski 2018](https://doi.org/10.48550/arXiv.1808.03849) (not read in full)），四位數的最佳平均值見上一節；2026 年的新結果見上一節。Mastermind 各變體的查詢複雜度另有漸近分析（[Berger et al. 2018](https://doi.org/10.1016/j.disc.2017.11.004) (not read in full)；[Martinsson & Su 2023](https://doi.org/10.1017/S0963548323000366) (not read in full)）。允許重複顏色的 Mastermind 則是另一個碼空間（[Jäger & Peczarski 2009](https://doi.org/10.1016/j.ipl.2009.02.016) (not read in full)；[Ville 2013](https://doi.org/10.48550/arXiv.1305.1010)）。
 
 ## 搜尋範圍
 
@@ -58,8 +68,10 @@ p = 2 與 p = 3 的公式最早來自臺灣師範大學的一系列工作：2×n
 | OpenAlex | Jäger & Peczarski 2015 的全部引用文獻 | 12 篇，沒有一篇處理可調適、含白釘、p = 5 的精確值 |
 | OpenAlex | 關鍵字：AB game、Bulls and Cows、AB-Mastermind、permutation Mastermind | 相關者已列入本檔，其餘是同名的無關主題 |
 | arXiv | 六組查詢（bulls and cows、AB game、permutation mastermind、black-peg 等） | 8 篇，沒有 p = 5 的精確值 |
+| arXiv，2025–2026 | mastermind、bulls and cows、AB game，依投稿日期排序 | 相關的 3 篇都已列入，沒有最佳手數的新結果 |
+| OpenAlex，2025 之後 | Bulls and Cows、AB game、Mastermind 加 pegs／codebreaker／worst case 等 | 32 筆，相關的是 Kim 2026 與 Jung 2026 |
 | SciSpace | 以自然語言問五位數的最壞情況與下界 | 沒有新的相關論文 |
 | 網頁搜尋 | 英文、繁體與簡體中文、日文、俄文的查詢 | 找到 Hürter 2013、Weijie608 2026、Liu & Chen 2012、Qiita 2022 |
 | 網頁搜尋（中文） | 臺灣師範大學林順喜指導的 AB game 學位論文 | 找到 Huang 2009 的博士論文：4×10 的平均值與 3×n 的最壞情況，摘要沒有 5×n |
 
-Coverage: 除了 Weijie608 的說明文件是直接讀原文，其餘標示為已讀的論文與網頁，是透過擷取工具對全文所做的自動摘要讀到的，引用其中的確切數字前請對照原文；標了 (not read in full) 的只讀到摘要或書目紀錄。Google Scholar 與 Semantic Scholar 的引用清單這次查不到；Chen et al. 2007 的全文被出版社的機器人檢查擋住，它的研討會版本（Chen & Lin 2004，ICS）只確認了書目，Francis 的《Strategies for playing MOO》打不開，Qiita 文章的結果表是圖片。所以「未見先例」只代表這些搜尋沒有找到。
+Coverage: 除了 Weijie608 的說明文件是直接讀原文，其餘標示為已讀的論文與網頁，是透過擷取工具對全文所做的自動摘要讀到的，引用其中的確切數字前請對照原文；標了 (not read in full) 的只讀到摘要或書目紀錄。Google Scholar 與 Semantic Scholar 的引用清單這次查不到；Chen et al. 2007 的全文被出版社的機器人檢查擋住，它的研討會版本（Chen & Lin 2004，ICS）只確認了書目，Francis 的《Strategies for playing MOO》打不開，Qiita 文章的結果表是圖片；Kim 2026 的 PDF 因為 Zenodo 限流沒有讀到，兩篇 2026 年的 arXiv 預印本只對全文做了關鍵字檢視。所以「未見先例」只代表這些搜尋沒有找到。
