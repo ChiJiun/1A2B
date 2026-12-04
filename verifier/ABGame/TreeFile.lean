@@ -14,7 +14,7 @@ private def parseLegacyCode (p c : Nat) (token : String) : Option (Code p c) := 
   let fields := if token.contains ',' then (token.splitOn ",") else
     token.toList.map (fun ch => String.singleton ch)
   let symbols ← fields.mapM fun field => do
-    let n ← field.toNat?
+    let n ← if field == "A" then some 10 else field.toNat?
     if n = 0 then none else some (n - 1)
   checkedCode p c symbols
 
