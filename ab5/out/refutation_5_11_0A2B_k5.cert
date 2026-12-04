@@ -1,0 +1,1 @@
+# AB(5,11) refutation log: class 0A2B of the first guess, 5 guesses left. line '  g3 r3 X': X=S cell exceeds its exact capacity, X=N guess does not split the cell, X=D cell proved unsolvable by exhaustive search

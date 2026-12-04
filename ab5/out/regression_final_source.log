@@ -1,0 +1,9 @@
+RESULT ab(3,8) = 6   [total 0.0s]
+RESULT ab(4,10) = 7   [total 1.6s]
+RESULT ab(5,7) = 6   [total 0.1s]
+AB(5,7): secrets verified 2520; histogram {1: 1, 2: 5, 3: 51, 4: 516, 5: 1367, 6: 580}; worst case 6; average 12543/2520 = 4.9774
+RESULT AB(5,10) class 0A2B (size 7800) with 5 guesses left: REFUTED (exhaustive)   total 5.7s
+  level k=5: nodes 0, pruned 0, feasible 0, tried 0
+  level k=4: nodes 20, pruned 81745, feasible 21414, tried 32
+  level k=3: nodes 44, pruned 30355, feasible 483725, tried 400087
+  separation tests 400136 (cache hits 390939); 3-guess cache: stored 17, hits 14

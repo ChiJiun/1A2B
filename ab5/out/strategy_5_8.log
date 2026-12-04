@@ -1,0 +1,19 @@
+AB(5,8): N=6720, responses=17, |Stab(g1)|=720, 2nd-guess orbits=33, M(2)=17 M(3)=181 M(4)=1306 M(5)<=6106 M(6)<=6720 M(7)<=6720
+  class 0A3B size 1920 : solved (0.3s)
+  class 1A2B size 1260 : solved (0.2s)
+  class 0A4B size 795 : solved (0.1s)
+  class 0A2B size 780 : solved (0.1s)
+  class 1A3B size 660 : solved (0.2s)
+  class 1A1B size 360 : solved (0.1s)
+  class 2A1B size 360 : solved (0.0s)
+  class 2A2B size 270 : solved (0.0s)
+  class 2A0B size 60 : solved (0.0s)
+  class 3A0B size 60 : solved (0.0s)
+  class 3A1B size 60 : solved (0.0s)
+  class 1A4B size 45 : solved (0.0s)
+  class 0A5B size 44 : solved (0.0s)
+  class 2A3B size 20 : solved (0.0s)
+  class 4A0B size 15 : solved (0.0s)
+  class 3A2B size 10 : solved (0.0s)
+RESULT AB(5,8) depth-7 strategy: FOUND, nodes 7076, total 1.1s
+AB(5,8): secrets verified 6720; histogram {1: 1, 2: 6, 3: 61, 4: 884, 5: 3228, 6: 2480, 7: 60}; worst case 7; average 35172/6720 = 5.2339

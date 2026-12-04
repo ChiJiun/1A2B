@@ -1,0 +1,35 @@
+AB(5,5): N=120, responses=5, |Stab(g1)|=120, 2nd-guess orbits=7, M(2)=5 M(3)=18 M(4)=56 M(5)<=120 M(6)<=120 M(7)<=120
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 5  [capacity]
+  D=3 impossible: N > M(3) bound 18  [capacity]
+  D=4 impossible: N > M(4) bound 56  [capacity]
+  D=5 impossible: class 1A4B (size 45) not solvable in 4 guesses  (0.0s)
+  D=6 possible (0.0s)
+RESULT ab(5,5) = 6   [total 0.0s]
+AB(5,5): secrets verified 120; histogram {1: 1, 2: 2, 3: 10, 4: 35, 5: 65, 6: 7}; worst case 6; average 542/120 = 4.5167
+AB(5,6): N=720, responses=10, |Stab(g1)|=120, 2nd-guess orbits=19, M(2)=10 M(3)=60 M(4)=245 M(5)<=700 M(6)<=720 M(7)<=720
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 10  [capacity]
+  D=3 impossible: N > M(3) bound 60  [capacity]
+  D=4 impossible: N > M(4) bound 245  [capacity]
+  D=5 impossible: N > M(5) bound 700  [capacity]
+  D=6 possible (0.0s)
+RESULT ab(5,6) = 6   [total 0.0s]
+AB(5,6): secrets verified 720; histogram {1: 1, 2: 4, 3: 28, 4: 160, 5: 395, 6: 132}; worst case 6; average 3500/720 = 4.8611
+AB(5,7): N=2520, responses=14, |Stab(g1)|=240, 2nd-guess orbits=28, M(2)=14 M(3)=128 M(4)=716 M(5)<=2520 M(6)<=2520 M(7)<=2520
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 14  [capacity]
+  D=3 impossible: N > M(3) bound 128  [capacity]
+  D=4 impossible: N > M(4) bound 716  [capacity]
+  D=5 impossible: class 0A3B (size 640) not solvable in 4 guesses  (0.0s)
+  D=6 possible (0.1s)
+RESULT ab(5,7) = 6   [total 0.1s]
+AB(5,7): secrets verified 2520; histogram {1: 1, 2: 5, 3: 51, 4: 516, 5: 1367, 6: 580}; worst case 6; average 12543/2520 = 4.9774
+AB(5,10): N=30240, responses=20, |Stab(g1)|=14400, 2nd-guess orbits=36, M(2)=20 M(3)=237 M(4)=2226 M(5)<=16970 M(6)<=30240 M(7)<=30240
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 20  [capacity]
+  D=3 impossible: N > M(3) bound 237  [capacity]
+  D=4 impossible: N > M(4) bound 2226  [capacity]
+  D=5 impossible: N > M(5) bound 16970  [capacity]
+  D=6 impossible: class 0A2B (size 7800) not solvable in 5 guesses  (6.0s)
+# (the exhaustive value run was stopped here; the 7-guess tree for AB(5,10) was found by per-class search, see strategy_5_10.log and t510/)

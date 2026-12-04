@@ -1,0 +1,9 @@
+AB(5,10): N=30240, responses=20, |Stab(g1)|=14400, 2nd-guess orbits=36, M(2)=20 M(3)=237 M(4)=2226 M(5)<=16970 M(6)<=30240 M(7)<=30240
+round 1
+  g2[0]=12354 maxcell=18 |Stab|=1440 reps3=178 : ALL CELLS SOLVED (0.1s)
+RESULT AB(5,10) class 1A4B (size 45) with 6 guesses left: SOLVABLE   total 0.1s
+  level k=6: nodes 0, pruned 0, feasible 0, tried 0
+  level k=5: nodes 4, pruned 95, feasible 617, tried 4
+  level k=4: nodes 11, pruned 12114, feasible 108846, tried 4
+  level k=3: nodes 13, pruned 0, feasible 0, tried 0
+  separation tests 24 (cache hits 0); 3-guess cache: stored 0, hits 0

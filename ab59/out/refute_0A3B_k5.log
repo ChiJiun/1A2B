@@ -1,0 +1,5 @@
+class 0A3B size 3840, k=5, NTRY5/4/3=0/0/0 CAP3=343 : TIMEOUT(inconclusive)  (1203.9s)
+  level k=5: nodes 1, feasible cands 35, tried 16, succeeded 0
+  level k=4: nodes 16, feasible cands 227029, tried 215040, succeeded 0
+  level k=3: nodes 215040, feasible cands 454352, tried 454352, succeeded 0
+  solve2 calls 454352 ok 0

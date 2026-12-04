@@ -1,0 +1,9 @@
+AB(5,9): N=15120, responses=19, 2nd-guess orbits=35, M(2)=19 M(3)=218 M(4)=1853 M(5)<=11199 M(6)<=15120
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 19
+  D=3 impossible: N > M(3) bound 218
+  D=4 impossible: N > M(4) bound 1853
+  D=5 impossible: N > M(5) bound 11199
+  D=6 impossible: class 0A3B (size 3840) not solvable in 5 guesses  (359.8s)
+  D=7 possible (21.2s)
+RESULT ab(5,9) = 7   [total 386.2s]

@@ -1,0 +1,171 @@
+# Cross-check: the C++ verifier in verifier/verify.cpp (built as `abverify`) run on the ab5 strategy trees and refutation logs.
+# Paths are relative to ab5/. Files under out/xcheck/ other than the logs are produced by ab5/src/convert_certs.py:
+#   python3 src/convert_certs.py tree2commas  out/strategy_5_10.txt out/xcheck/strategy_5_10.commas.txt
+#   python3 src/convert_certs.py cert2refuted out/refutation_5_9_0A3B_k5.cert  out/xcheck/refutation_5_9_0A3B_k5.refuted_only.cert
+#   python3 src/convert_certs.py cert2refuted out/refutation_5_10_0A2B_k5.cert out/xcheck/refutation_5_10_0A2B_k5.refuted_only.commas.cert commas
+# The four REJECTED lines below are layout rejections, not failed checks: the verifier reads one-character symbols 1..9 only
+# (c=10 needs the comma form), supports c <= 10, and expects refuted blocks only. Each is followed by a run on the converted file.
+$ abverify count 10
+P(10,5) = 30240
+real	0m0.012s
+$ abverify upper 5 out/strategy_5_5.txt 6
+UPPER VERIFIED - 120 secrets, 131 nodes, worst case 6
+1 guesses: 1
+2 guesses: 2
+3 guesses: 10
+4 guesses: 35
+5 guesses: 65
+6 guesses: 7
+real	0m0.004s
+$ abverify upper 6 out/strategy_5_6.txt 6
+UPPER VERIFIED - 720 secrets, 782 nodes, worst case 6
+1 guesses: 1
+2 guesses: 4
+3 guesses: 28
+4 guesses: 160
+5 guesses: 395
+6 guesses: 132
+real	0m0.008s
+$ abverify upper 7 out/strategy_5_7.txt 6
+UPPER VERIFIED - 2520 secrets, 2659 nodes, worst case 6
+1 guesses: 1
+2 guesses: 5
+3 guesses: 51
+4 guesses: 516
+5 guesses: 1367
+6 guesses: 580
+real	0m0.012s
+$ abverify upper 8 out/strategy_5_8.txt 7
+UPPER VERIFIED - 6720 secrets, 7076 nodes, worst case 7
+1 guesses: 1
+2 guesses: 6
+3 guesses: 61
+4 guesses: 884
+5 guesses: 3228
+6 guesses: 2480
+7 guesses: 60
+real	0m0.029s
+$ abverify upper 9 out/strategy_5_9.txt 7
+UPPER VERIFIED - 15120 secrets, 16627 nodes, worst case 7
+1 guesses: 1
+2 guesses: 2
+3 guesses: 24
+4 guesses: 774
+5 guesses: 4781
+6 guesses: 7810
+7 guesses: 1728
+real	0m0.082s
+$ abverify upper 10 out/strategy_5_10.txt 7
+REJECTED: expected a nonnegative decimal: A
+real	0m0.006s
+$ abverify upper 11 out/strategy_5_11.txt 8
+REJECTED: supported games are AB(5,c), 5 <= c <= 10
+real	0m0.004s
+$ abverify lower 10 out/refutation_5_10_0A2B_k5.cert 0A2B
+REJECTED: invalid G3 witness
+real	0m0.007s
+$ abverify lower 9 out/refutation_5_9_0A3B_k5.cert 0A3B
+REJECTED: invalid G3 witness
+real	0m0.006s
+$ abverify lower 8 out/refutation_5_8_0A3B_k5.merged.cert 0A3B
+Recomputed |feedback| = 17, capacity(4) = 1306
+First bucket = 1920, second-guess orbits = 33
+Checked second guess rank 870 (2989 endgame checks)
+Checked second guess rank 970 (994 endgame checks)
+Checked second guess rank 990 (5900 endgame checks)
+Checked second guess rank 1030 (5895 endgame checks)
+Checked second guess rank 861 (367 endgame checks)
+Checked second guess rank 981 (714 endgame checks)
+Checked second guess rank 965 (951 endgame checks)
+Checked second guess rank 865 (1432 endgame checks)
+Checked second guess rank 985 (2831 endgame checks)
+Checked second guess rank 190 (2481 endgame checks)
+Checked second guess rank 150 (4930 endgame checks)
+Checked second guess rank 130 (1232 endgame checks)
+Checked second guess rank 141 (751 endgame checks)
+Checked second guess rank 125 (1120 endgame checks)
+Checked second guess rank 145 (2203 endgame checks)
+Checked second guess rank 1375 (2449 endgame checks)
+Checked second guess rank 1035 (2368 endgame checks)
+Checked second guess rank 915 (386 endgame checks)
+Checked second guess rank 30 (1533 endgame checks)
+Checked second guess rank 21 (366 endgame checks)
+Checked second guess rank 25 (669 endgame checks)
+Checked second guess rank 195 (1498 endgame checks)
+Checked second guess rank 10 (65 endgame checks)
+Checked second guess rank 75 (140 endgame checks)
+Checked second guess rank 5 (66 endgame checks)
+Checked second guess rank 1 (2 endgame checks)
+Checked second guess rank 864 (21 endgame checks)
+Checked second guess rank 984 (24 endgame checks)
+Checked second guess rank 124 (0 endgame checks)
+Checked second guess rank 144 (0 endgame checks)
+Checked second guess rank 24 (0 endgame checks)
+LOWER VERIFIED - six guesses impossible, 2 capacity-covered second-guess orbits, 21876 capacity witnesses, 44377 endgame witnesses
+real	15m23.418s
+$ abverify upper 10 out/xcheck/strategy_5_10.commas.txt 7
+UPPER VERIFIED - 30240 secrets, 32929 nodes, worst case 7
+1 guesses: 1
+2 guesses: 4
+3 guesses: 24
+4 guesses: 826
+5 guesses: 6830
+6 guesses: 16044
+7 guesses: 6511
+real	0m0.320s
+$ abverify lower 10 out/xcheck/refutation_5_10_0A2B_k5.refuted_only.commas.cert 0A2B
+Recomputed |feedback| = 20, capacity(4) = 2226
+First bucket = 7800, second-guess orbits = 36
+Checked second guess rank 3507 (0 endgame checks)
+Checked second guess rank 3171 (0 endgame checks)
+Checked second guess rank 4473 (0 endgame checks)
+Checked second guess rank 483 (0 endgame checks)
+Checked second guess rank 4564 (0 endgame checks)
+Checked second guess rank 3500 (0 endgame checks)
+Checked second guess rank 3080 (0 endgame checks)
+Checked second guess rank 3416 (0 endgame checks)
+Checked second guess rank 3374 (0 endgame checks)
+Checked second guess rank 147 (0 endgame checks)
+Checked second guess rank 476 (0 endgame checks)
+Checked second guess rank 392 (0 endgame checks)
+Checked second guess rank 3067 (0 endgame checks)
+Checked second guess rank 3403 (0 endgame checks)
+Checked second guess rank 350 (0 endgame checks)
+Checked second guess rank 1540 (0 endgame checks)
+LOWER VERIFIED - six guesses impossible, 20 capacity-covered second-guess orbits, 81075 capacity witnesses, 0 endgame witnesses
+real	0m37.343s
+$ abverify lower 9 out/xcheck/refutation_5_9_0A3B_k5.refuted_only.cert 0A3B
+Recomputed |feedback| = 19, capacity(4) = 1853
+First bucket = 3840, second-guess orbits = 35
+Checked second guess rank 1788 (463 endgame checks)
+Checked second guess rank 1722 (2097 endgame checks)
+Checked second guess rank 1902 (700 endgame checks)
+Checked second guess rank 1998 (3258 endgame checks)
+Checked second guess rank 1932 (4128 endgame checks)
+Checked second guess rank 2598 (3138 endgame checks)
+Checked second guess rank 1992 (4022 endgame checks)
+Checked second guess rank 1711 (191 endgame checks)
+Checked second guess rank 1921 (382 endgame checks)
+Checked second guess rank 1896 (516 endgame checks)
+Checked second guess rank 1716 (752 endgame checks)
+Checked second guess rank 1926 (1509 endgame checks)
+Checked second guess rank 312 (613 endgame checks)
+Checked second guess rank 252 (1350 endgame checks)
+Checked second guess rank 222 (352 endgame checks)
+Checked second guess rank 318 (590 endgame checks)
+Checked second guess rank 241 (162 endgame checks)
+Checked second guess rank 216 (245 endgame checks)
+Checked second guess rank 246 (460 endgame checks)
+Checked second guess rank 2664 (0 endgame checks)
+Checked second guess rank 42 (0 endgame checks)
+Checked second guess rank 31 (4 endgame checks)
+Checked second guess rank 108 (0 endgame checks)
+Checked second guess rank 36 (4 endgame checks)
+Checked second guess rank 12 (0 endgame checks)
+Checked second guess rank 6 (0 endgame checks)
+Checked second guess rank 984 (0 endgame checks)
+Checked second guess rank 1 (0 endgame checks)
+Checked second guess rank 1715 (0 endgame checks)
+Checked second guess rank 1925 (0 endgame checks)
+LOWER VERIFIED - six guesses impossible, 5 capacity-covered second-guess orbits, 70375 capacity witnesses, 24936 endgame witnesses
+real	13m26.536s

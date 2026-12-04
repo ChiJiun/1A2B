@@ -1,0 +1,3 @@
+# Certificates, strategy trees and logs are checked byte for byte (several have recorded SHA-256 values),
+# so git must never convert line endings in this repository.
+* -text

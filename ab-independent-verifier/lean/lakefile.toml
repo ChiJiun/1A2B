@@ -1,0 +1,6 @@
+name = "ab_formal"
+version = "0.1.0"
+defaultTargets = ["ABVerify"]
+
+[[lean_lib]]
+name = "ABVerify"

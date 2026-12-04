@@ -1,0 +1,22 @@
+AB(5,10): N=30240, responses=20, |Stab(g1)|=14400, 2nd-guess orbits=36, M(2)=20 M(3)=237 M(4)=2226 M(5)<=16970 M(6)<=30240 M(7)<=30240
+round 1
+  g2[0]=26478 maxcell=596 |Stab|=4 reps3=9288 : gave up (budget) via cell 0A2B (568) [D]; g3 pruned 211, g3 searched 32, k3-nodes 629, sep-tests 476122 (15.1s)
+  g2[1]=23678 maxcell=598 |Stab|=4 reps3=9396 : gave up (budget) via cell 0A2B (560) [D]; g3 pruned 298, g3 searched 43, k3-nodes 660, sep-tests 656112 (15.6s)
+  g2[2]=21678 maxcell=600 |Stab|=24 reps3=1700 : gave up (budget) via cell 0A2B (552) [D]; g3 pruned 157, g3 searched 42, k3-nodes 805, sep-tests 635878 (17.1s)
+  g2[3]=13678 maxcell=640 |Stab|=4 reps3=9396 : gave up (budget) via cell 0A2B (560) [D]; g3 pruned 517, g3 searched 38, k3-nodes 590, sep-tests 560805 (11.3s)
+  g2[4]=12678 maxcell=684 |Stab|=24 reps3=1700 : gave up (budget) via cell 0A2B (552) [D]; g3 pruned 65, g3 searched 37, k3-nodes 669, sep-tests 602969 (11.2s)
+  g2[5]=23167 maxcell=720 |Stab|=36 reps3=1598 : gave up (budget) via cell 0A1B (300) [D]; g3 pruned 35, g3 searched 20, k3-nodes 232, sep-tests 397375 (4.7s)
+  g2[6]=21467 maxcell=726 |Stab|=12 reps3=4816 : gave up (budget) via cell 0A1B (306) [D]; g3 pruned 64, g3 searched 21, k3-nodes 114, sep-tests 398718 (3.1s)
+  g2[7]=23467 maxcell=726 |Stab|=6 reps3=9240 : gave up (budget) via cell 0A1B (306) [D]; g3 pruned 114, g3 searched 21, k3-nodes 76, sep-tests 399143 (2.1s)
+  g2[8]=23657 maxcell=732 |Stab|=6 reps3=9240 : gave up (budget) via cell 0A1B (312) [D]; g3 pruned 15, g3 searched 20, k3-nodes 20, sep-tests 398537 (2.4s)
+  g2[9]=13267 maxcell=756 |Stab|=24 reps3=2466 : gave up (budget) via cell 0A1B (300) [D]; g3 pruned 45, g3 searched 21, k3-nodes 222, sep-tests 398657 (2.2s)
+  g2[10]=13467 maxcell=762 |Stab|=6 reps3=9240 : gave up (budget) via cell 0A1B (306) [D]; g3 pruned 114, g3 searched 21, k3-nodes 76, sep-tests 399147 (2.0s)
+  g2[11]=13657 maxcell=768 |Stab|=12 reps3=4656 : gave up (budget) via cell 0A1B (312) [D]; g3 pruned 10, g3 searched 20, k3-nodes 20, sep-tests 398796 (1.9s)
+  g2[12]=12467 maxcell=798 |Stab|=12 reps3=4816 : gave up (budget) via cell 0A1B (306) [D]; g3 pruned 64, g3 searched 21, k3-nodes 114, sep-tests 399120 (1.5s)
+  g2[13]=16789 maxcell=812 |Stab|=24 reps3=1420 : ALL CELLS SOLVED (7.9s)
+RESULT AB(5,10) class 0A1B (size 2400) with 6 guesses left: SOLVABLE   total 98.1s
+  level k=6: nodes 0, pruned 0, feasible 0, tried 0
+  level k=5: nodes 81, pruned 2298, feasible 417014, tried 375
+  level k=4: nodes 1069, pruned 761688, feasible 24700392, tried 842
+  level k=3: nodes 4796, pruned 5564978, feasible 51981742, tried 6198834
+  separation tests 6221546 (cache hits 6152873); 3-guess cache: stored 1591, hits 638

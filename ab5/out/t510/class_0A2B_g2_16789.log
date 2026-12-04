@@ -1,0 +1,20 @@
+AB(5,10): N=30240, responses=20, |Stab(g1)|=14400, 2nd-guess orbits=36, M(2)=20 M(3)=237 M(4)=2226 M(5)<=16970 M(6)<=30240 M(7)<=30240
+round 1
+    16789 cell 0A4B (680): solved (1.1s)
+    16789 cell 1A3B (432): solved (0.7s)
+    16789 cell 0A3B (2220): solved (4.9s)
+    16789 cell 1A2B (1212): solved (2.1s)
+    16789 cell 2A2B (120): solved (0.1s)
+    16789 cell 2A0B (150): solved (0.2s)
+    16789 cell 1A1B (852): solved (1.3s)
+    16789 cell 0A2B (1806): solved (66.7s)
+    16789 cell 2A1B (276): solved (0.2s)
+    16789 cell 3A0B (36): solved (0.0s)
+    16789 cell 3A1B (16): solved (0.0s)
+  g2[15]=16789 maxcell=2220 |Stab|=24 reps3=1420 : ALL CELLS SOLVED (77.4s)
+RESULT AB(5,10) class 0A2B (size 7800) with 6 guesses left: SOLVABLE   total 77.4s
+  level k=6: nodes 0, pruned 0, feasible 0, tried 0
+  level k=5: nodes 11, pruned 62, feasible 15558, tried 13
+  level k=4: nodes 142, pruned 68035, feasible 3046685, tried 1652
+  level k=3: nodes 2805, pruned 33340324, feasible 21847676, tried 38283
+  separation tests 51772 (cache hits 12903); 3-guess cache: stored 1822, hits 306

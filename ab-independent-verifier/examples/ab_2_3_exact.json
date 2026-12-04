@@ -1,0 +1,26 @@
+{
+  "p": 2,
+  "c": 3,
+  "k": 3,
+  "upper": {
+    "tree": {
+      "guess": [0, 1],
+      "children": {
+        "0A2B": [1, 0],
+        "1A0B": { "guess": [0, 2], "children": { "0A1B": [2, 1] } },
+        "0A1B": { "guess": [1, 2], "children": { "0A1B": [2, 0] } }
+      }
+    }
+  },
+  "lower": {
+    "d": 2,
+    "root_idx": 0,
+    "nodes": [
+      {
+        "depth": 2,
+        "use_all_codes": true,
+        "rule": { "type": "cap_bound" }
+      }
+    ]
+  }
+}

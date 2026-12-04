@@ -1,0 +1,11 @@
+AB(7,7): N=5040, responses=7, |Stab(g1)|=5040, 2nd-guess orbits=15, M(2)=7 M(3)=39 M(4)=186 M(5)<=836 M(6)<=2915 M(7)<=5040
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 7  [capacity]
+  D=3 impossible: N > M(3) bound 39  [capacity]
+  D=4 impossible: N > M(4) bound 186  [capacity]
+  D=5 impossible: N > M(5) bound 836  [capacity]
+  D=6 impossible: N > M(6) bound 2915  [capacity]
+  D=7 impossible: class 1A6B (size 1855) not solvable in 6 guesses  (0.0s)
+  D=8 possible (0.9s)
+RESULT ab(7,7) = 8   [total 0.9s]
+AB(7,7): secrets verified 5040; histogram {1: 1, 2: 1, 3: 5, 4: 70, 5: 378, 6: 1267, 7: 2320, 8: 998}; worst case 8; average 34014/5040 = 6.7488

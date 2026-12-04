@@ -1,0 +1,8 @@
+[package]
+name = "ab-verifier"
+version = "0.1.0"
+edition = "2021"
+
+# Deliberately ZERO dependency on ab-core or ab-solver.
+# The verifier is a fully independent implementation of the AB(p,c) game rules.
+[dependencies]

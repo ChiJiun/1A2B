@@ -1,0 +1,23 @@
+AB(5,10): N=30240, 20 responses  [34s]
+|Stab(g1)|=14400, 36 orbits of second guesses  [54s]
+m2: {'0A0B': 5, '0A1B': 14, '0A2B': 19, '0A3B': 19, '0A4B': 14, '0A5B': 5, '1A0B': 13, '1A1B': 19, '1A2B': 19, '1A3B': 14, '1A4B': 5, '2A0B': 17, '2A1B': 18, '2A2B': 14, '2A3B': 4, '3A0B': 15, '3A1B': 11, '3A2B': 4, '4A0B': 7}
+m3: {'0A0B': 19, '0A1B': 147, '0A2B': 232, '0A3B': 232, '0A4B': 146, '0A5B': 19, '1A0B': 118, '1A1B': 227, '1A2B': 229, '1A3B': 142, '1A4B': 18, '2A0B': 158, '2A1B': 198, '2A2B': 125, '2A3B': 13, '3A0B': 104, '3A1B': 65, '3A2B': 9, '4A0B': 24}
+M(3)=237  M(4)=2226  [321s]
+g2=23678: cell 0A2B (1776) refuted for all 9396 third-guess orbits (|Stab|=4)  [321s]
+g2=21678: cell 0A2B (1776) refuted for all 1700 third-guess orbits (|Stab|=24)  [321s]
+g2=26478: cell 0A2B (1778) refuted for all 9288 third-guess orbits (|Stab|=4)  [322s]
+g2=13678: cell 0A2B (1898) refuted for all 9396 third-guess orbits (|Stab|=4)  [322s]
+g2=26789: cell 0A3B (1941) refuted for all 5304 third-guess orbits (|Stab|=6)  [322s]
+g2=23657: cell 0A2B (2001) refuted for all 9240 third-guess orbits (|Stab|=6)  [322s]
+g2=21467: cell 0A2B (2016) refuted for all 4816 third-guess orbits (|Stab|=12)  [322s]
+g2=23467: cell 0A2B (2016) refuted for all 9240 third-guess orbits (|Stab|=6)  [322s]
+g2=23167: cell 0A2B (2034) refuted for all 1598 third-guess orbits (|Stab|=36)  [323s]
+g2=12678: cell 0A3B (2148) refuted for all 1700 third-guess orbits (|Stab|=24)  [323s]
+g2=13657: cell 0A2B (2199) refuted for all 4656 third-guess orbits (|Stab|=12)  [323s]
+g2=13467: cell 0A2B (2208) refuted for all 9240 third-guess orbits (|Stab|=6)  [323s]
+g2=21436: cell 0A2B (2208) refuted for all 583 third-guess orbits (|Stab|=192)  [324s]
+g2=23416: cell 0A2B (2208) refuted for all 1032 third-guess orbits (|Stab|=96)  [324s]
+g2=13267: cell 0A2B (2220) refuted for all 2466 third-guess orbits (|Stab|=24)  [324s]
+g2=16789: cell 0A3B (2220) refuted for all 1420 third-guess orbits (|Stab|=24)  [324s]
+VERIFIED: in AB(5,10) the class 0A2B (7800 codes) of the first guess cannot be finished within 5 further guesses.
+  second-guess orbits: 36 (19 by |cell|>M(4), 1 non-splitting, 16 by the log); third-guess lines checked: 81075 size-cap, 0 non-splitting, 0 exhaustive  [325s]

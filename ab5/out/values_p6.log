@@ -1,0 +1,28 @@
+AB(6,6): N=720, responses=6, |Stab(g1)|=720, 2nd-guess orbits=11, M(2)=6 M(3)=28 M(4)=111 M(5)<=389 M(6)<=720 M(7)<=720
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 6  [capacity]
+  D=3 impossible: N > M(3) bound 28  [capacity]
+  D=4 impossible: N > M(4) bound 111  [capacity]
+  D=5 impossible: N > M(5) bound 389  [capacity]
+  D=6 impossible: class 0A6B (size 265) not solvable in 5 guesses  (0.0s)
+  D=7 possible (0.0s)
+RESULT ab(6,6) = 7   [total 0.0s]
+AB(6,6): secrets verified 720; histogram {1: 1, 2: 2, 3: 5, 4: 60, 5: 200, 6: 359, 7: 93}; worst case 7; average 4065/720 = 5.6458
+AB(6,7): N=5040, responses=12, |Stab(g1)|=720, 2nd-guess orbits=30, M(2)=12 M(3)=88 M(4)=456 M(5)<=2304 M(6)<=5040 M(7)<=5040
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 12  [capacity]
+  D=3 impossible: N > M(3) bound 88  [capacity]
+  D=4 impossible: N > M(4) bound 456  [capacity]
+  D=5 impossible: N > M(5) bound 2304  [capacity]
+  D=6 impossible: class 0A5B (size 1854) not solvable in 5 guesses  (0.0s)
+  D=7 possible (0.8s)
+RESULT ab(6,7) = 7   [total 0.8s]
+AB(6,7): secrets verified 5040; histogram {1: 1, 2: 4, 3: 26, 4: 241, 5: 1097, 6: 2520, 7: 1151}; worst case 7; average 29713/5040 = 5.8954
+AB(6,8): N=20160, responses=17, |Stab(g1)|=1440, 2nd-guess orbits=47, M(2)=17 M(3)=190 M(4)=1433 M(5)<=9734 M(6)<=20160 M(7)<=20160
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 17  [capacity]
+  D=3 impossible: N > M(3) bound 190  [capacity]
+  D=4 impossible: N > M(4) bound 1433  [capacity]
+  D=5 impossible: N > M(5) bound 9734  [capacity]
+  D=6 impossible: class 0A4B (size 5430) not solvable in 5 guesses  (0.3s)
+  D=7 UNDECIDED (timeout): class 0A4B (size 5430) not decided in 6 guesses  (929.4s)

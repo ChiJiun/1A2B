@@ -1,0 +1,17 @@
+AB(4,9): N=3024, responses=14, 2nd-guess orbits=20, M(2)=14 M(3)=122 M(4)=783 M(5)<=2967 M(6)<=3024
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 14
+  D=3 impossible: N > M(3) bound 122
+  D=4 impossible: N > M(4) bound 783
+  D=5 impossible: N > M(5) bound 2967
+  D=6 possible (10.2s)
+RESULT ab(4,9) = 6   [total 10.4s]
+AB(4,10): N=5040, responses=14, 2nd-guess orbits=20, M(2)=14 M(3)=127 M(4)=864 M(5)<=4068 M(6)<=5040
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 14
+  D=3 impossible: N > M(3) bound 127
+  D=4 impossible: N > M(4) bound 864
+  D=5 impossible: N > M(5) bound 4068
+  D=6 impossible: class 0A1B (size 1440) not solvable in 5 guesses  (15.4s)
+  D=7 possible (0.9s)
+RESULT ab(4,10) = 7   [total 17.3s]

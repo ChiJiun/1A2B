@@ -1,0 +1,166 @@
+AB(2,2): N=2, responses=2, |Stab(g1)|=2, 2nd-guess orbits=2, M(2)=2 M(3)=2 M(4)=2 M(5)<=2 M(6)<=2 M(7)<=2
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 possible (0.0s)
+RESULT ab(2,2) = 2   [total 0.0s]
+AB(2,3): N=6, responses=4, |Stab(g1)|=2, 2nd-guess orbits=4, M(2)=4 M(3)=6 M(4)=6 M(5)<=6 M(6)<=6 M(7)<=6
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 4  [capacity]
+  D=3 possible (0.0s)
+RESULT ab(2,3) = 3   [total 0.0s]
+AB(2,4): N=12, responses=5, |Stab(g1)|=4, 2nd-guess orbits=5, M(2)=5 M(3)=12 M(4)=12 M(5)<=12 M(6)<=12 M(7)<=12
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 5  [capacity]
+  D=3 possible (0.0s)
+RESULT ab(2,4) = 3   [total 0.0s]
+AB(2,5): N=20, responses=5, |Stab(g1)|=12, 2nd-guess orbits=5, M(2)=5 M(3)=14 M(4)=20 M(5)<=20 M(6)<=20 M(7)<=20
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 5  [capacity]
+  D=3 impossible: N > M(3) bound 14  [capacity]
+  D=4 possible (0.0s)
+RESULT ab(2,5) = 4   [total 0.0s]
+AB(2,6): N=30, responses=5, |Stab(g1)|=48, 2nd-guess orbits=5, M(2)=5 M(3)=15 M(4)=30 M(5)<=30 M(6)<=30 M(7)<=30
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 5  [capacity]
+  D=3 impossible: N > M(3) bound 15  [capacity]
+  D=4 possible (0.0s)
+RESULT ab(2,6) = 4   [total 0.0s]
+AB(2,7): N=42, responses=5, |Stab(g1)|=240, 2nd-guess orbits=5, M(2)=5 M(3)=15 M(4)=32 M(5)<=42 M(6)<=42 M(7)<=42
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 5  [capacity]
+  D=3 impossible: N > M(3) bound 15  [capacity]
+  D=4 impossible: N > M(4) bound 32  [capacity]
+  D=5 possible (0.0s)
+RESULT ab(2,7) = 5   [total 0.0s]
+AB(2,8): N=56, responses=5, |Stab(g1)|=1440, 2nd-guess orbits=5, M(2)=5 M(3)=15 M(4)=33 M(5)<=56 M(6)<=56 M(7)<=56
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 5  [capacity]
+  D=3 impossible: N > M(3) bound 15  [capacity]
+  D=4 impossible: N > M(4) bound 33  [capacity]
+  D=5 possible (0.0s)
+RESULT ab(2,8) = 5   [total 0.0s]
+AB(2,9): N=72, responses=5, |Stab(g1)|=1440, 2nd-guess orbits=8, M(2)=5 M(3)=15 M(4)=33 M(5)<=63 M(6)<=72 M(7)<=72
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 5  [capacity]
+  D=3 impossible: N > M(3) bound 15  [capacity]
+  D=4 impossible: N > M(4) bound 33  [capacity]
+  D=5 impossible: N > M(5) bound 63  [capacity]
+  D=6 possible (0.0s)
+RESULT ab(2,9) = 6   [total 0.0s]
+AB(2,10): N=90, responses=5, |Stab(g1)|=1440, 2nd-guess orbits=12, M(2)=5 M(3)=15 M(4)=33 M(5)<=67 M(6)<=90 M(7)<=90
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 5  [capacity]
+  D=3 impossible: N > M(3) bound 15  [capacity]
+  D=4 impossible: N > M(4) bound 33  [capacity]
+  D=5 impossible: N > M(5) bound 67  [capacity]
+  D=6 possible (0.0s)
+RESULT ab(2,10) = 6   [total 0.0s]
+AB(3,3): N=6, responses=3, |Stab(g1)|=6, 2nd-guess orbits=3, M(2)=3 M(3)=5 M(4)=6 M(5)<=6 M(6)<=6 M(7)<=6
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 3  [capacity]
+  D=3 impossible: N > M(3) bound 5  [capacity]
+  D=4 possible (0.0s)
+RESULT ab(3,3) = 4   [total 0.0s]
+AB(3,4): N=24, responses=6, |Stab(g1)|=6, 2nd-guess orbits=7, M(2)=6 M(3)=18 M(4)=24 M(5)<=24 M(6)<=24 M(7)<=24
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 6  [capacity]
+  D=3 impossible: N > M(3) bound 18  [capacity]
+  D=4 possible (0.0s)
+RESULT ab(3,4) = 4   [total 0.0s]
+AB(3,5): N=60, responses=8, |Stab(g1)|=12, 2nd-guess orbits=9, M(2)=8 M(3)=37 M(4)=60 M(5)<=60 M(6)<=60 M(7)<=60
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 8  [capacity]
+  D=3 impossible: N > M(3) bound 37  [capacity]
+  D=4 possible (0.0s)
+RESULT ab(3,5) = 4   [total 0.0s]
+AB(3,6): N=120, responses=9, |Stab(g1)|=36, 2nd-guess orbits=10, M(2)=9 M(3)=44 M(4)=117 M(5)<=120 M(6)<=120 M(7)<=120
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 9  [capacity]
+  D=3 impossible: N > M(3) bound 44  [capacity]
+  D=4 impossible: N > M(4) bound 117  [capacity]
+  D=5 possible (0.0s)
+RESULT ab(3,6) = 5   [total 0.0s]
+AB(3,7): N=210, responses=9, |Stab(g1)|=144, 2nd-guess orbits=10, M(2)=9 M(3)=49 M(4)=167 M(5)<=210 M(6)<=210 M(7)<=210
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 9  [capacity]
+  D=3 impossible: N > M(3) bound 49  [capacity]
+  D=4 impossible: N > M(4) bound 167  [capacity]
+  D=5 possible (0.0s)
+RESULT ab(3,7) = 5   [total 0.0s]
+AB(3,8): N=336, responses=9, |Stab(g1)|=720, 2nd-guess orbits=10, M(2)=9 M(3)=51 M(4)=194 M(5)<=336 M(6)<=336 M(7)<=336
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 9  [capacity]
+  D=3 impossible: N > M(3) bound 51  [capacity]
+  D=4 impossible: N > M(4) bound 194  [capacity]
+  D=5 impossible: class 0A1B (size 120) not solvable in 4 guesses  (0.0s)
+  D=6 possible (0.0s)
+RESULT ab(3,8) = 6   [total 0.0s]
+AB(3,9): N=504, responses=9, |Stab(g1)|=4320, 2nd-guess orbits=10, M(2)=9 M(3)=52 M(4)=203 M(5)<=504 M(6)<=504 M(7)<=504
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 9  [capacity]
+  D=3 impossible: N > M(3) bound 52  [capacity]
+  D=4 impossible: N > M(4) bound 203  [capacity]
+  D=5 impossible: class 0A1B (size 180) not solvable in 4 guesses  (0.0s)
+  D=6 possible (0.0s)
+RESULT ab(3,9) = 6   [total 0.0s]
+AB(3,10): N=720, responses=9, |Stab(g1)|=4320, 2nd-guess orbits=18, M(2)=9 M(3)=52 M(4)=208 M(5)<=674 M(6)<=720 M(7)<=720
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 9  [capacity]
+  D=3 impossible: N > M(3) bound 52  [capacity]
+  D=4 impossible: N > M(4) bound 208  [capacity]
+  D=5 impossible: N > M(5) bound 674  [capacity]
+  D=6 possible (0.0s)
+RESULT ab(3,10) = 6   [total 0.0s]
+AB(4,4): N=24, responses=4, |Stab(g1)|=24, 2nd-guess orbits=5, M(2)=4 M(3)=11 M(4)=20 M(5)<=24 M(6)<=24 M(7)<=24
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 4  [capacity]
+  D=3 impossible: N > M(3) bound 11  [capacity]
+  D=4 impossible: N > M(4) bound 20  [capacity]
+  D=5 possible (0.0s)
+RESULT ab(4,4) = 5   [total 0.0s]
+AB(4,5): N=120, responses=8, |Stab(g1)|=24, 2nd-guess orbits=12, M(2)=8 M(3)=36 M(4)=99 M(5)<=120 M(6)<=120 M(7)<=120
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 8  [capacity]
+  D=3 impossible: N > M(3) bound 36  [capacity]
+  D=4 impossible: N > M(4) bound 99  [capacity]
+  D=5 possible (0.0s)
+RESULT ab(4,5) = 5   [total 0.0s]
+AB(4,6): N=360, responses=11, |Stab(g1)|=48, 2nd-guess orbits=17, M(2)=11 M(3)=78 M(4)=274 M(5)<=360 M(6)<=360 M(7)<=360
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 11  [capacity]
+  D=3 impossible: N > M(3) bound 78  [capacity]
+  D=4 impossible: N > M(4) bound 274  [capacity]
+  D=5 possible (0.0s)
+RESULT ab(4,6) = 5   [total 0.0s]
+AB(4,7): N=840, responses=13, |Stab(g1)|=144, 2nd-guess orbits=19, M(2)=13 M(3)=101 M(4)=494 M(5)<=840 M(6)<=840 M(7)<=840
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 13  [capacity]
+  D=3 impossible: N > M(3) bound 101  [capacity]
+  D=4 impossible: N > M(4) bound 494  [capacity]
+  D=5 impossible: class 0A2B (size 252) not solvable in 4 guesses  (0.0s)
+  D=6 possible (0.0s)
+RESULT ab(4,7) = 6   [total 0.0s]
+AB(4,8): N=1680, responses=14, |Stab(g1)|=576, 2nd-guess orbits=20, M(2)=14 M(3)=114 M(4)=674 M(5)<=1680 M(6)<=1680 M(7)<=1680
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 14  [capacity]
+  D=3 impossible: N > M(3) bound 114  [capacity]
+  D=4 impossible: N > M(4) bound 674  [capacity]
+  D=5 impossible: class 0A2B (size 504) not solvable in 4 guesses  (0.0s)
+  D=6 possible (0.0s)
+RESULT ab(4,8) = 6   [total 0.0s]
+AB(4,9): N=3024, responses=14, |Stab(g1)|=2880, 2nd-guess orbits=20, M(2)=14 M(3)=122 M(4)=783 M(5)<=2967 M(6)<=3024 M(7)<=3024
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 14  [capacity]
+  D=3 impossible: N > M(3) bound 122  [capacity]
+  D=4 impossible: N > M(4) bound 783  [capacity]
+  D=5 impossible: N > M(5) bound 2967  [capacity]
+  D=6 possible (0.4s)
+RESULT ab(4,9) = 6   [total 0.4s]
+AB(4,10): N=5040, responses=14, |Stab(g1)|=17280, 2nd-guess orbits=20, M(2)=14 M(3)=127 M(4)=864 M(5)<=4068 M(6)<=5040 M(7)<=5040
+  D=1 impossible: N > M(1) bound 1  [capacity]
+  D=2 impossible: N > M(2) bound 14  [capacity]
+  D=3 impossible: N > M(3) bound 127  [capacity]
+  D=4 impossible: N > M(4) bound 864  [capacity]
+  D=5 impossible: N > M(5) bound 4068  [capacity]
+  D=6 impossible: class 0A1B (size 1440) not solvable in 5 guesses  (1.2s)
+  D=7 possible (0.6s)
+RESULT ab(4,10) = 7   [total 1.8s]

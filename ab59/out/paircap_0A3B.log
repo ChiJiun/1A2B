@@ -1,0 +1,6 @@
+g2[34]=12345 maxbucket=3840 |Stab|=2880 reps3=35 : refuted via cell 0A3B (size 3840) [S]; g3 size-pruned 0, g3 searched 0, k3-nodes 0, solve2 0 (0.0s)
+RESULT class 0A3B (size 3840) with 5 guesses left: REFUTED (exhaustive)   total 304.9s
+  level k=4: nodes 30, size-pruned 70375, feasible 24936, tried 24936, succeeded 0
+  level k=3: nodes 24936, size-pruned 377031156, feasible 1164, tried 1164, succeeded 0
+  solve2 calls 1164 ok 0
+  PAIR-CAPACITY: of 1164 (k=3 cell, 4th guess) cases passing the single-guess caps, killed by pair cap with g3: 0, g2: 0, g1: 0; surviving: 1164

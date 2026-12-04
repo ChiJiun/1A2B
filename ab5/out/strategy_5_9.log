@@ -1,0 +1,26 @@
+AB(5,9): N=15120, responses=19, |Stab(g1)|=2880, 2nd-guess orbits=35, M(2)=19 M(3)=218 M(4)=1853 M(5)<=11199 M(6)<=15120 M(7)<=15120
+  class 0A3B size 3840 : solved in round 1 (2.5s)
+  class 0A2B size 3120 : solved in round 1 (2.4s)
+  class 1A2B size 2520 : solved in round 1 (1.4s)
+  class 1A1B size 1440 : solved in round 1 (1.0s)
+  class 0A4B size 1060 : solved in round 1 (0.5s)
+  class 1A3B size 880 : solved in round 1 (0.5s)
+  class 2A1B size 720 : solved in round 1 (0.3s)
+  class 0A1B size 480 : solved in round 1 (0.5s)
+  class 2A2B size 360 : solved in round 1 (0.1s)
+  class 2A0B size 240 : solved in round 1 (0.1s)
+  class 1A0B size 120 : solved in round 1 (0.1s)
+  class 3A0B size 120 : solved in round 1 (0.0s)
+  class 3A1B size 80 : solved in round 1 (0.0s)
+  class 1A4B size 45 : solved in round 1 (0.0s)
+  class 0A5B size 44 : solved in round 1 (0.0s)
+  class 2A3B size 20 : solved in round 1 (0.0s)
+  class 4A0B size 20 : solved in round 1 (0.0s)
+  class 3A2B size 10 : solved in round 1 (0.0s)
+RESULT AB(5,9) depth-7 strategy: FOUND, nodes 16627, total 9.6s
+  level k=6: nodes 0, pruned 0, feasible 0, tried 0
+  level k=5: nodes 168, pruned 7161, feasible 558904, tried 138
+  level k=4: nodes 1313, pruned 320350, feasible 8071250, tried 555
+  level k=3: nodes 4066, pruned 657127, feasible 7265753, tried 644
+  separation tests 5291 (cache hits 110); 3-guess cache: stored 524, hits 0
+AB(5,9): secrets verified 15120; histogram {1: 1, 2: 2, 3: 24, 4: 774, 5: 4781, 6: 7810, 7: 1728}; worst case 7; average 86034/15120 = 5.6901

@@ -1,0 +1,52 @@
+AB(5,5): N=120, responses=5, 2nd-guess orbits=7, M(2)=5 M(3)=18 M(4)=56 M(5)<=120 M(6)<=120
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 5
+  D=3 impossible: N > M(3) bound 18
+  D=4 impossible: N > M(4) bound 56
+  D=5 impossible: class 1A4B (size 45) not solvable in 4 guesses  (0.0s)
+  D=6 possible (0.0s)
+RESULT ab(5,5) = 6   [total 0.0s]
+AB(5,6): N=720, responses=10, 2nd-guess orbits=19, M(2)=10 M(3)=60 M(4)=245 M(5)<=700 M(6)<=720
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 10
+  D=3 impossible: N > M(3) bound 60
+  D=4 impossible: N > M(4) bound 245
+  D=5 impossible: N > M(5) bound 700
+  D=6 possible (0.0s)
+RESULT ab(5,6) = 6   [total 0.0s]
+AB(5,7): N=2520, responses=14, 2nd-guess orbits=28, M(2)=14 M(3)=128 M(4)=716 M(5)<=2520 M(6)<=2520
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 14
+  D=3 impossible: N > M(3) bound 128
+  D=4 impossible: N > M(4) bound 716
+  D=5 impossible: class 0A3B (size 640) not solvable in 4 guesses  (0.0s)
+  D=6 possible (0.1s)
+RESULT ab(5,7) = 6   [total 0.3s]
+AB(6,6): N=720, responses=6, 2nd-guess orbits=11, M(2)=6 M(3)=28 M(4)=111 M(5)<=389 M(6)<=720
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 6
+  D=3 impossible: N > M(3) bound 28
+  D=4 impossible: N > M(4) bound 111
+  D=5 impossible: N > M(5) bound 389
+  D=6 impossible: class 0A6B (size 265) not solvable in 5 guesses  (0.0s)
+  D=7 possible (0.0s)
+RESULT ab(6,6) = 7   [total 0.0s]
+AB(6,7): N=5040, responses=12, 2nd-guess orbits=30, M(2)=12 M(3)=88 M(4)=456 M(5)<=2304 M(6)<=5040
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 12
+  D=3 impossible: N > M(3) bound 88
+  D=4 impossible: N > M(4) bound 456
+  D=5 impossible: N > M(5) bound 2304
+  D=6 impossible: class 0A5B (size 1854) not solvable in 5 guesses  (0.0s)
+  D=7 possible (0.8s)
+RESULT ab(6,7) = 7   [total 1.3s]
+AB(7,7): N=5040, responses=7, 2nd-guess orbits=15, M(2)=7 M(3)=39 M(4)=186 M(5)<=836 M(6)<=2915
+  D=1 impossible: N > M(1) bound 1
+  D=2 impossible: N > M(2) bound 7
+  D=3 impossible: N > M(3) bound 39
+  D=4 impossible: N > M(4) bound 186
+  D=5 impossible: N > M(5) bound 836
+  D=6 impossible: N > M(6) bound 2915
+  D=7 impossible: class 1A6B (size 1855) not solvable in 6 guesses  (0.0s)
+  D=8 possible (0.8s)
+RESULT ab(7,7) = 8   [total 1.3s]

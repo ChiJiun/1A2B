@@ -1,0 +1,16 @@
+# Cross-check of upper bounds between the toolchains (run from ab5/).
+# (a) ab5 strategy trees -> JSON bundle (ab5/src/convert_certs.py tree2json) -> ab-independent-verifier/verify_ab.py
+# (b) ab-proof strategy certificates -> ab5 tree layout (convert_certs.py abproof2tree) -> ab5/src/verify_strategy.py
+(a) ab5 tree AB(5,5) k=6 -> verify_ab.py: VERIFIED worst=6 secrets=120 hist={'1': 1, '2': 2, '3': 10, '4': 35, '5': 65, '6': 7}  [0.0s]
+(a) ab5 tree AB(5,6) k=6 -> verify_ab.py: VERIFIED worst=6 secrets=720 hist={'1': 1, '2': 4, '3': 28, '4': 160, '5': 395, '6': 132}  [0.1s]
+(a) ab5 tree AB(5,7) k=6 -> verify_ab.py: VERIFIED worst=6 secrets=2520 hist={'1': 1, '2': 5, '3': 51, '4': 516, '5': 1367, '6': 580}  [0.1s]
+(a) ab5 tree AB(5,8) k=7 -> verify_ab.py: VERIFIED worst=7 secrets=6720 hist={'1': 1, '2': 6, '3': 61, '4': 884, '5': 3228, '6': 2480, '7': 60}  [0.1s]
+(a) ab5 tree AB(5,9) k=7 -> verify_ab.py: VERIFIED worst=7 secrets=15120 hist={'1': 1, '2': 2, '3': 24, '4': 774, '5': 4781, '6': 7810, '7': 1728}  [0.3s]
+(a) ab5 tree AB(5,10) k=7 -> verify_ab.py: VERIFIED worst=7 secrets=30240 hist={'1': 1, '2': 4, '3': 24, '4': 826, '5': 6830, '6': 16044, '7': 6511}  [0.6s]
+(a) ab5 tree AB(5,11) k=8 -> verify_ab.py: VERIFIED worst=8 secrets=55440 hist={'1': 1, '2': 5, '3': 31, '4': 693, '5': 8108, '6': 26008, '7': 18812, '8': 1782}  [1.0s]
+(a) negative control, AB(5,10) tree claimed as k=6: REJECTED as expected
+(b) ab-proof cert AB(5,5) depth 6 (152 nodes) -> verify_strategy.py: AB(5,5): secrets verified 120; histogram {1: 1, 2: 2, 3: 9, 4: 16, 5: 85, 6: 7}; worst case 6; average 563/120 = 4.6917
+(b) ab-proof cert AB(5,6) depth 6 (860 nodes) -> verify_strategy.py: AB(5,6): secrets verified 720; histogram {1: 1, 2: 4, 3: 21, 4: 96, 5: 466, 6: 132}; worst case 6; average 3578/720 = 4.9694
+(b) ab-proof cert AB(5,7) depth 6 (2895 nodes) -> verify_strategy.py: AB(5,7): secrets verified 2520; histogram {1: 1, 2: 5, 3: 30, 4: 322, 5: 1584, 6: 578}; worst case 6; average 12777/2520 = 5.0702
+(b) ab-proof cert AB(5,8) depth 7 (8645 nodes) -> verify_strategy.py: AB(5,8): secrets verified 6720; histogram {1: 1, 2: 6, 3: 38, 4: 516, 5: 2464, 6: 3635, 7: 60}; worst case 7; average 36741/6720 = 5.4674
+(b) ab-proof cert AB(5,9) depth 7 (18547 nodes) -> verify_strategy.py: AB(5,9): secrets verified 15120; histogram {1: 1, 2: 2, 3: 46, 4: 719, 5: 4035, 6: 9213, 7: 1104}; worst case 7; average 86200/15120 = 5.7011

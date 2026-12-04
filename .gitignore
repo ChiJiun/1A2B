@@ -1,0 +1,17 @@
+# Build products and caches (sources and certificates are tracked; binaries are rebuilt from source)
+*.exe
+*.pdb
+*.o
+*.obj
+*.pyc
+__pycache__/
+target/
+.lake/
+build/
+
+# OS / editor files
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/

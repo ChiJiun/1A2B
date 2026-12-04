@@ -1,0 +1,47 @@
+AB(5,11): N=55440, responses=20, |Stab(g1)|=86400, 2nd-guess orbits=36, M(2)=20 M(3)=251 M(4)=2472 M(5)<=21900 M(6)<=55440 M(7)<=55440
+  g2[0]=26478 maxcell=3987 |Stab|=12 reps3=9574 : ALL CELLS SOLVED (53.7s)
+  class 0A2B size 15600 : solved in round 1 (53.7s)
+  g2[0]=21456 maxcell=2220 |Stab|=240 reps3=2135 : ALL CELLS SOLVED (23.8s)
+  class 0A3B size 9600 : solved in round 1 (23.8s)
+  g2[0]=26789 maxcell=1930 |Stab|=12 reps3=6206 : ALL CELLS SOLVED (25.6s)
+  class 0A1B size 7200 : solved in round 1 (25.6s)
+  g2[0]=12678 maxcell=1476 |Stab|=72 reps3=1768 : ALL CELLS SOLVED (20.8s)
+  class 1A1B size 7200 : solved in round 1 (20.8s)
+  g2[0]=12367 maxcell=1380 |Stab|=288 reps3=924 : ALL CELLS SOLVED (17.6s)
+  class 1A2B size 6300 : solved in round 1 (17.6s)
+  g2[0]=12467 maxcell=396 |Stab|=48 reps3=4841 : ALL CELLS SOLVED (5.9s)
+  class 1A0B size 1800 : solved in round 1 (5.9s)
+  g2[0]=12467 maxcell=384 |Stab|=48 reps3=4841 : ALL CELLS SOLVED (3.2s)
+  class 2A1B size 1800 : solved in round 1 (3.2s)
+  g2[0]=23657 maxcell=368 |Stab|=24 reps3=9275 : ALL CELLS SOLVED (3.5s)
+  class 0A4B size 1590 : solved in round 1 (3.5s)
+  g2[0]=12467 maxcell=320 |Stab|=48 reps3=4841 : ALL CELLS SOLVED (2.9s)
+  class 1A3B size 1320 : solved in round 1 (2.9s)
+  g2[0]=13678 maxcell=246 |Stab|=12 reps3=9696 : ALL CELLS SOLVED (2.2s)
+  class 2A0B size 1200 : solved in round 1 (2.2s)
+  g2[0]=12678 maxcell=234 |Stab|=72 reps3=1768 : ALL CELLS SOLVED (4.3s)
+  class 0A0B size 720 : solved in round 1 (4.3s)
+  g2[0]=13467 maxcell=124 |Stab|=24 reps3=9275 : ALL CELLS SOLVED (0.8s)
+  class 2A2B size 540 : solved in round 1 (0.8s)
+  g2[0]=13657 maxcell=64 |Stab|=48 reps3=4674 : ALL CELLS SOLVED (0.4s)
+  class 3A0B size 300 : solved in round 1 (0.4s)
+  g2[0]=13657 maxcell=28 |Stab|=48 reps3=4674 : ALL CELLS SOLVED (0.0s)
+  class 3A1B size 120 : solved in round 1 (0.0s)
+  g2[0]=12354 maxcell=18 |Stab|=8640 reps3=178 : ALL CELLS SOLVED (0.1s)
+  class 1A4B size 45 : solved in round 1 (0.1s)
+  g2[0]=23451 maxcell=15 |Stab|=3600 reps3=314 : ALL CELLS SOLVED (0.1s)
+  class 0A5B size 44 : solved in round 1 (0.1s)
+  g2[0]=12467 maxcell=9 |Stab|=48 reps3=4841 : ALL CELLS SOLVED (0.0s)
+  class 4A0B size 30 : solved in round 1 (0.0s)
+  g2[0]=12453 maxcell=7 |Stab|=4320 reps3=288 : ALL CELLS SOLVED (0.0s)
+  class 2A3B size 20 : solved in round 1 (0.0s)
+  g2[0]=13256 maxcell=4 |Stab|=240 reps3=2135 : ALL CELLS SOLVED (0.0s)
+  class 3A2B size 10 : solved in round 1 (0.0s)
+RESULT AB(5,11) depth-8 strategy: FOUND, nodes 60751, total 165.0s
+  level k=7: nodes 0, pruned 0, feasible 0, tried 0
+  level k=6: nodes 212, pruned 15958, feasible 913051, tried 185
+  level k=5: nodes 1805, pruned 1813716, feasible 55455804, tried 1033
+  level k=4: nodes 9072, pruned 9127092, feasible 108682908, tried 2143
+  level k=3: nodes 15403, pruned 9715820, feasible 39459460, tried 8286
+  separation tests 26441 (cache hits 7377); 3-guess cache: stored 887, hits 18
+AB(5,11): secrets verified 55440; histogram {1: 1, 2: 5, 3: 31, 4: 693, 5: 8108, 6: 26008, 7: 18812, 8: 1782}; worst case 8; average 345404/55440 = 6.2302

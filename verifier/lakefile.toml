@@ -1,0 +1,6 @@
+name = "ab_verifier"
+version = "0.1.0"
+defaultTargets = ["ABGame"]
+
+[[lean_lib]]
+name = "ABGame"

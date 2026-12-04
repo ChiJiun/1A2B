@@ -1,0 +1,971 @@
+/-
+  ABVerify/LowerChecker.lean
+  ==========================
+  Independent executable certificate checker for Lower Bounds (`AB p c ≥ k`, i.e.,
+  no adaptive strategy solves all secrets within `d = k - 1` guesses) and its
+  machine-checked soundness theorem `checkLower_sound`.
+
+  Supported machine-verified impossibility rules at a DAG node `(C, d)`:
+  1. `emptyDepth`: `d = 0` and `C ≠ []`.
+  2. `capBound`: `PairwiseDistinct C` and `C.length > maxCap p c d`, backed by
+     the formally proved feedback-score constraints (`a < p`, `a + b ≤ p`,
+     `¬(a = p - 1 ∧ b = 1)`, and `2p ≤ a + b + c`).
+  3. `subsumed refIdx rawPi rawTau`: `refIdx < curIdx` (enforcing DAG acyclicity),
+     `d ≤ d_ref`, and verified `(π, τ) ∈ S_p × S_c` mapping `C_ref` into `C`.
+  4. `allGuessesCapBound`: `d = m + 1`, and for EVERY legal guess `g ∈ allCodes p c`,
+     some feedback `sc` yields `(filterBucket C g sc).length > maxCap p c m`.
+  5. `branchGuesses`: `d = m + 1`, explicitly refuting every `g ∈ allCodes p c` via:
+     - `capLeaf sc` (`filterBucket` exceeds `maxCap p c m`),
+     - `collisionPair i₁ i₂` (`m = 1`: two distinct secrets in `C \ {g}` share feedback),
+     - `childRef sc refIdx rawPi rawTau` (`filterBucket` subsumes earlier node `refIdx`),
+     - `orbitSym repIdx rawPi rawTau` (`γ = (π, τ)` maps `g_rep ↦ g` and maps
+       `filterBucket C g_rep sc_rep` into `C`).
+-/
+
+import ABVerify.UpperChecker
+
+namespace ABVerify
+
+/-! ### 1. Formally Verified Valid Non-Winning Feedback Scores & `maxCap` -/
+
+/-- Boolean predicate for achievable non-winning feedback `(a, b)` in `AB(p, c)`. -/
+def isValidNonWinScore (p c : Nat) (sc : Score) : Bool :=
+  let a := sc.1
+  let b := sc.2
+  decide (a < p) &&
+  decide (a + b ≤ p) &&
+  decide (¬ (a + 1 = p ∧ b = 1)) &&
+  decide (2 * p ≤ a + b + c)
+
+def natRange : Nat → List Nat
+  | 0 => []
+  | n + 1 => n :: natRange n
+
+theorem mem_natRange {k n : Nat} : k ∈ natRange n ↔ k < n := by
+  induction n with
+  | zero => simp [natRange]
+  | succ n ih =>
+    simp only [natRange, List.mem_cons, ih]
+    omega
+
+/-- All candidate `(a, b)` pairs in `{0..p} × {0..p}` passing `isValidNonWinScore p c`. -/
+def validNonWinScores (p c : Nat) : List Score :=
+  filterTrue (isValidNonWinScore p c)
+    (flatMapList (fun a => (natRange (p + 1)).map (fun b => (a, b))) (natRange (p + 1)))
+
+theorem countMatching_le_length {α : Type} (pred : α → Bool) (xs : List α) :
+    countMatching pred xs ≤ xs.length := by
+  induction xs with
+  | nil => simp [countMatching]
+  | cons x xs ih =>
+    simp only [countMatching, List.length_cons]
+    cases pred x <;> omega
+
+/-- Impossibility of `(p - 1, 1)` feedback: if `gs` has pairwise distinct elements all
+    appearing in `ss` (`gs.length = ss.length ≥ 1`), `exactMatches gs ss` cannot be `gs.length - 1`. -/
+theorem no_one_mismatch_perm {α : Type} [DecidableEq α]
+    (gs ss : List α) (hlen : gs.length = ss.length)
+    (hpd : PairwiseDistinct gs) (hsub : ∀ z ∈ gs, z ∈ ss) :
+    exactMatches gs ss + 1 ≠ gs.length := by
+  induction gs generalizing ss with
+  | nil =>
+    simp [exactMatches]
+  | cons x xs ih =>
+    cases ss with
+    | nil => simp at hlen
+    | cons y ys =>
+      simp only [List.length_cons, Nat.add_right_cancel_iff] at hlen
+      cases hpd with
+      | cons hne hpd_xs =>
+        simp only [exactMatches, List.length_cons]
+        by_cases hxy : x = y
+        · subst hxy
+          rw [if_pos rfl]
+          intro heq
+          have heq' : exactMatches xs ys + 1 = xs.length := by omega
+          have hsub' : ∀ z ∈ xs, z ∈ ys := by
+            intro z hz
+            have hmem := hsub z (List.Mem.tail _ hz)
+            cases hmem with
+            | head => exact absurd rfl (hne z hz)
+            | tail _ hm => exact hm
+          exact ih ys hlen hpd_xs hsub' heq'
+        · rw [if_neg hxy]
+          intro heq
+          have heq' : exactMatches xs ys = xs.length := by omega
+          have hxs_eq : xs = ys := (exactMatches_eq_length_iff hlen).mp heq'
+          subst hxs_eq
+          have hx_mem : x ∈ y :: xs := hsub x (List.Mem.head _)
+          cases hx_mem with
+          | head => exact hxy rfl
+          | tail _ hxxs => exact hne x hxxs rfl
+
+theorem all_inList_of_countMatching_eq_length {α : Type} [DecidableEq α]
+    {gs ss : List α} (h : countMatching (fun x => inList x ss) gs = gs.length) :
+    ∀ x ∈ gs, x ∈ ss := by
+  induction gs with
+  | nil => intro _ hx; cases hx
+  | cons z zs ih =>
+    simp only [countMatching, List.length_cons] at h
+    have hle := countMatching_le_length (fun x => inList x ss) zs
+    cases hin : inList z ss
+    · rw [hin] at h
+      simp at h
+      omega
+    · rw [hin] at h
+      simp at h
+      intro x hx
+      cases hx with
+      | head => exact inList_eq_true_iff.mp hin
+      | tail _ hxzs => exact ih (by omega) x hxzs
+
+theorem inclusion_exclusion_lists {c : Nat} (gs ss : List (Symbol c))
+    (hpd_g : PairwiseDistinct gs) (hpd_s : PairwiseDistinct ss) :
+    gs.length + ss.length ≤ c + commonCount gs ss := by
+  have hg_cnt := countMatching_inList_eq_length (distinct_finList c) hpd_g (fun y _ => mem_finList y)
+  have hs_cnt := countMatching_inList_eq_length (distinct_finList c) hpd_s (fun y _ => mem_finList y)
+  let inter := filterTrue (fun x => inList x ss) gs
+  have hinter_pd : PairwiseDistinct inter := distinct_filterTrue _ hpd_g
+  have hinter_cnt := countMatching_inList_eq_length (distinct_finList c) hinter_pd
+    (fun y _ => mem_finList y)
+  have hinter_len : inter.length = commonCount gs ss := by
+    simp [commonCount, length_filterTrue]
+  have hpointwise : ∀ u : List (Symbol c),
+      countMatching (fun x => inList x gs) u + countMatching (fun x => inList x ss) u ≤
+        u.length + countMatching (fun x => inList x inter) u := by
+    intro u
+    induction u with
+    | nil => simp [countMatching]
+    | cons x us ih =>
+      simp only [countMatching, List.length_cons]
+      cases hg : inList x gs <;> cases hs : inList x ss
+      · simp; omega
+      · simp; omega
+      · simp; omega
+      · have hx_inter : inList x inter = true := by
+          apply inList_eq_true_iff.mpr
+          exact mem_filterTrue.mpr ⟨inList_eq_true_iff.mp hg, hs⟩
+        rw [hx_inter]
+        simp; omega
+  have hmain := hpointwise (finList c)
+  rw [hg_cnt, hs_cnt, length_finList, hinter_cnt, hinter_len] at hmain
+  exact hmain
+
+/-- Every distinct pair `s ≠ g` in `Code p c` produces a score in `validNonWinScores p c`. -/
+theorem feedback_mem_validNonWinScores {p c : Nat} {g s : Code p c} (hne : s ≠ g) :
+    feedback g s ∈ validNonWinScores p c := by
+  let a := (feedback g s).1
+  let b := (feedback g s).2
+  have hsum : a + b = commonCount g.syms s.syms := feedback_sum_eq_common g s
+  have hle_p : a + b ≤ p := by
+    rw [hsum]
+    have h := countMatching_le_length (fun x => inList x s.syms) g.syms
+    rwa [g.length_eq] at h
+  have ha_lt_p : a < p := by
+    apply Classical.byContradiction
+    intro hge
+    have ha_eq : exactMatches g.syms s.syms = g.syms.length := by
+      have h1 : a ≤ p := by omega
+      have h2 : a = p := by omega
+      simpa [feedback, g.length_eq] using h2
+    have hlen : g.syms.length = s.syms.length := by rw [g.length_eq, s.length_eq]
+    exact hne (Code.ext ((exactMatches_eq_length_iff hlen).mp ha_eq)).symm
+  have hno_pm1 : ¬ (a + 1 = p ∧ b = 1) := by
+    intro ⟨hap, hb1⟩
+    have hcomm_p : countMatching (fun x => inList x s.syms) g.syms = g.syms.length := by
+      have h1 : commonCount g.syms s.syms = p := by omega
+      simpa [commonCount, g.length_eq] using h1
+    have hsub := all_inList_of_countMatching_eq_length hcomm_p
+    have hlen : g.syms.length = s.syms.length := by rw [g.length_eq, s.length_eq]
+    have hex : exactMatches g.syms s.syms + 1 = g.syms.length := by
+      simpa [feedback, g.length_eq] using hap
+    exact no_one_mismatch_perm g.syms s.syms hlen g.distinct hsub hex
+  have hie : 2 * p ≤ a + b + c := by
+    have h := inclusion_exclusion_lists g.syms s.syms g.distinct s.distinct
+    rw [g.length_eq, s.length_eq, ← hsum] at h
+    omega
+  simp only [validNonWinScores]
+  refine mem_filterTrue.mpr ⟨?_, ?_⟩
+  · rw [mem_flatMapList]
+    refine ⟨a, mem_natRange.mpr (by omega), ?_⟩
+    exact List.mem_map.mpr ⟨b, mem_natRange.mpr (by omega), Prod.eta (feedback g s)⟩
+  · simp only [isValidNonWinScore, Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨⟨⟨ha_lt_p, hle_p⟩, hno_pm1⟩, hie⟩
+
+/-- Maximum number of distinct secrets solvable within `d` guesses in `AB(p, c)`. -/
+def maxCap (p c : Nat) : Nat → Nat
+  | 0 => 0
+  | d + 1 => 1 + (validNonWinScores p c).length * maxCap p c d
+
+/-! ### Pigeonhole / Tree-Capacity Proof for `maxCap` -/
+
+def sumMap {β : Type} (f : β → Nat) : List β → Nat
+  | [] => 0
+  | b :: bs => f b + sumMap f bs
+
+theorem sumMap_add {β : Type} (f₁ f₂ : β → Nat) (bs : List β) :
+    sumMap (fun b => f₁ b + f₂ b) bs = sumMap f₁ bs + sumMap f₂ bs := by
+  induction bs with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [sumMap, ih]
+    omega
+
+theorem one_le_sumMap_indicator {β : Type} [DecidableEq β] {y : β} {bs : List β}
+    (hy : y ∈ bs) :
+    1 ≤ sumMap (fun b => if y = b then 1 else 0) bs := by
+  induction bs with
+  | nil => cases hy
+  | cons b bs ih =>
+    simp only [sumMap]
+    by_cases hyb : y = b
+    · subst hyb; simp; omega
+    · cases hy with
+      | head => exact absurd rfl hyb
+      | tail _ hm =>
+        have h := ih hm
+        simp [hyb]; omega
+
+theorem length_le_sumMap_buckets {α β : Type} [DecidableEq β]
+    (f : α → β) (xs : List α) (bs : List β)
+    (hmem : ∀ x ∈ xs, f x ∈ bs) :
+    xs.length ≤ sumMap (fun b => countMatching (fun x => decide (f x = b)) xs) bs := by
+  induction xs with
+  | nil =>
+    simp
+  | cons x xs ih =>
+    have hx : f x ∈ bs := hmem x (List.Mem.head _)
+    have hxs : ∀ z ∈ xs, f z ∈ bs := fun z hz => hmem z (List.Mem.tail _ hz)
+    have hrec := ih hxs
+    have hfun : (fun b => countMatching (fun z => decide (f z = b)) (x :: xs)) =
+        (fun b => (if f x = b then 1 else 0) + countMatching (fun z => decide (f z = b)) xs) := by
+      funext b
+      simp only [countMatching]
+      by_cases hxb : f x = b <;> simp [hxb]
+    rw [hfun, sumMap_add]
+    have h1 := one_le_sumMap_indicator hx
+    simp only [List.length_cons]
+    omega
+
+theorem sumMap_le_mul {β : Type} (f : β → Nat) (bs : List β) (K : Nat)
+    (hle : ∀ b ∈ bs, f b ≤ K) :
+    sumMap f bs ≤ bs.length * K := by
+  induction bs with
+  | nil => simp [sumMap]
+  | cons b bs ih =>
+    simp only [sumMap, List.length_cons]
+    have hb : f b ≤ K := hle b (List.Mem.head _)
+    have hbs : ∀ z ∈ bs, f z ≤ K := fun z hz => hle z (List.Mem.tail _ hz)
+    have hrec := ih hbs
+    rw [Nat.succ_mul]
+    omega
+
+theorem length_le_one_plus_neq {α : Type} [DecidableEq α] (g : α) (C : List α)
+    (hpd : PairwiseDistinct C) :
+    C.length ≤ 1 + (filterTrue (fun s => decide (s ≠ g)) C).length := by
+  induction hpd with
+  | nil => simp [filterTrue]
+  | @cons x xs hne _ ih =>
+    simp only [List.length_cons, filterTrue]
+    by_cases hxg : x = g
+    · subst hxg
+      simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, if_false]
+      have hall_ne : (filterTrue (fun s => decide (s ≠ x)) xs).length = xs.length := by
+        clear ih
+        induction xs with
+        | nil => rfl
+        | cons z zs ihz =>
+          have hzx : z ≠ x := fun h => hne z (List.Mem.head _) h.symm
+          have hne' : ∀ y ∈ zs, x ≠ y := fun y hy => hne y (List.Mem.tail _ hy)
+          simp [filterTrue, hzx, ihz hne']
+      omega
+    · simp only [decide_eq_true hxg, if_true, List.length_cons]
+      omega
+
+/-- **Capacity Soundness Theorem**:
+    Any duplicate-free candidate list `C` solvable in `d` guesses has `C.length ≤ maxCap p c d`. -/
+theorem solvableSet_length_le_maxCap {p c : Nat} {C : List (Code p c)} {d : Nat}
+    (hpd : PairwiseDistinct C) (hsol : SolvableSet C d) :
+    C.length ≤ maxCap p c d := by
+  induction d generalizing C with
+  | zero =>
+    cases C with
+    | nil => simp [maxCap]
+    | cons s _ =>
+      let ⟨σ, hσ⟩ := hsol
+      exact False.elim (hσ s (List.Mem.head _))
+  | succ m ih =>
+    let ⟨σ, hσ⟩ := hsol
+    let g := σ []
+    let C' := filterTrue (fun s => decide (s ≠ g)) C
+    have hC_le : C.length ≤ 1 + C'.length := length_le_one_plus_neq g C hpd
+    have hmem_scores : ∀ s ∈ C', feedback g s ∈ validNonWinScores p c := by
+      intro s hs
+      have hne : s ≠ g := by
+        have h := (mem_filterTrue.mp hs).2
+        simpa using h
+      exact feedback_mem_validNonWinScores hne
+    have hpig := length_le_sumMap_buckets (feedback g) C' (validNonWinScores p c) hmem_scores
+    have hbucket_bound : ∀ sc ∈ validNonWinScores p c,
+        countMatching (fun s => decide (feedback g s = sc)) C' ≤ maxCap p c m := by
+      intro sc _
+      have heq_len : countMatching (fun s => decide (feedback g s = sc)) C' =
+          (filterBucket C g sc).length := by
+        rw [← length_filterTrue]
+        congr 1
+        clear hpig hmem_scores hC_le hσ hsol
+        induction C with
+        | nil => rfl
+        | cons z zs ihz =>
+          dsimp only [C']
+          simp only [filterBucket, filterTrue]
+          cases hzg : decide (z ≠ g) <;> cases hfb : decide (feedback g z = sc) <;>
+            simp [hzg, hfb, ihz]
+      rw [heq_len]
+      have hpd_b : PairwiseDistinct (filterBucket C g sc) := distinct_filterTrue _ hpd
+      have hsol_b : SolvableSet (filterBucket C g sc) m := by
+        apply Classical.byContradiction
+        intro hunsol
+        exact refute_first_guess hunsol σ rfl hσ
+      exact ih hpd_b hsol_b
+    have hmul := sumMap_le_mul _ (validNonWinScores p c) (maxCap p c m) hbucket_bound
+    simp only [maxCap]
+    omega
+
+theorem unsolvable_of_gt_maxCap {p c : Nat} {C : List (Code p c)} {d : Nat}
+    (hpd : PairwiseDistinct C) (hgt : maxCap p c d < C.length) :
+    ¬ SolvableSet C d := by
+  intro hsol
+  have hle := solvableSet_length_le_maxCap hpd hsol
+  omega
+
+/-! ### 2. Lower-Bound Certificate Data Types and Executable Checker -/
+
+/-- Justification for why a single representative guess `g` fails at node `(C, m + 1)`. -/
+inductive RawGuessReason where
+  | capLeaf (sc : Score)
+  | collisionPair (i₁ i₂ : Nat)
+  | childRef (sc : Score) (refIdx : Nat) (rawPi rawTau : List Nat)
+  deriving Repr
+
+/-- Per-guess entry in `branchGuesses`: either direct refutation or orbit symmetry to a rep. -/
+inductive RawGuessEntry where
+  | direct (rawGuess : List Nat) (reason : RawGuessReason)
+  | orbitSym (rawGuess : List Nat) (repIdx : Nat) (rawPi rawTau : List Nat)
+  deriving Repr
+
+/-- Node-level impossibility rule in the lower-bound DAG. -/
+inductive RawLowerRule where
+  | emptyDepth
+  | capBound
+  | subsumed (refIdx : Nat) (rawPi rawTau : List Nat)
+  | allGuessesCapBound
+  | branchGuesses (reps : List (List Nat × Score × RawGuessReason))
+      (entries : List RawGuessEntry)
+  deriving Repr
+
+/-- Raw node in a lower-bound refutation DAG.
+    If `useAllCodes = true`, the candidate set is `allCodes p c` directly. -/
+structure RawLowerNode where
+  depth : Nat
+  useAllCodes : Bool
+  rawCandidates : List (List Nat)
+  rule : RawLowerRule
+  deriving Repr
+
+/-- Complete raw lower-bound certificate. The root node is at `rootIdx`. -/
+structure RawLowerCert where
+  rootIdx : Nat
+  nodes : List RawLowerNode
+  deriving Repr
+
+/-- Parse a list of raw candidate codes and verify `PairwiseDistinct`. -/
+def parseCandidateList (p c : Nat) : List (List Nat) → Option (List (Code p c))
+  | [] => some []
+  | raw :: rest =>
+    match parseCode p c raw, parseCandidateList p c rest with
+    | some s, some tail => some (s :: tail)
+    | _, _ => none
+
+def decodeNodeCandidates (p c : Nat) (node : RawLowerNode) :
+    Option { C : List (Code p c) // PairwiseDistinct C } :=
+  if node.useAllCodes then
+    some ⟨allCodes p c, distinct_allCodes p c⟩
+  else
+    match parseCandidateList p c node.rawCandidates with
+    | none => none
+    | some C =>
+      if hpd : checkDistinct C = true then
+        some ⟨C, checkDistinct_eq_true_iff.mp hpd⟩
+      else none
+
+/-- Verified lower-bound node stored in the prefix of already-proved DAG nodes. -/
+structure VerifiedLowerNode (p c : Nat) where
+  depth : Nat
+  cands : List (Code p c)
+  distinct : PairwiseDistinct cands
+
+def anyBool {α : Type} (pred : α → Bool) : List α → Bool
+  | [] => false
+  | x :: xs => pred x || anyBool pred xs
+
+theorem anyBool_eq_true_iff {α : Type} {pred : α → Bool} {xs : List α} :
+    anyBool pred xs = true ↔ ∃ x ∈ xs, pred x = true := by
+  induction xs with
+  | nil => simp [anyBool]
+  | cons x xs ih =>
+    simp only [anyBool, Bool.or_eq_true, ih, List.mem_cons]
+    constructor
+    · intro h
+      cases h with
+      | inl hx => exact ⟨x, Or.inl rfl, hx⟩
+      | inr hr =>
+        let ⟨z, hz, hpz⟩ := hr
+        exact ⟨z, Or.inr hz, hpz⟩
+    · intro ⟨z, hz, hpz⟩
+      cases hz with
+      | inl heq => subst heq; exact Or.inl hpz
+      | inr hm => exact Or.inr ⟨z, hm, hpz⟩
+
+theorem getElem?_mem {α : Type} {xs : List α} {i : Nat} {x : α}
+    (h : xs[i]? = some x) : x ∈ xs := by
+  induction xs generalizing i with
+  | nil => simp at h
+  | cons z zs ih =>
+    cases i with
+    | zero =>
+      simp at h
+      subst h
+      exact List.Mem.head _
+    | succ k =>
+      simp at h
+      exact List.Mem.tail _ (ih h)
+
+/-- Check that `reason` refutes guess `g` at `(C, m + 1)` using `verified` prior DAG nodes,
+    and additionally checks that if `expectedSc = some sc`, the refuted bucket has score `sc`. -/
+def checkGuessReason {p c : Nat} (verified : List (VerifiedLowerNode p c))
+    (C : List (Code p c)) (m : Nat) (g : Code p c)
+    (expectedSc : Option Score) (reason : RawGuessReason) : Bool :=
+  match reason with
+  | .capLeaf sc =>
+    (match expectedSc with | none => true | some esc => decide (esc = sc)) &&
+    decide (maxCap p c m < (filterBucket C g sc).length)
+  | .collisionPair i₁ i₂ =>
+    match C[i₁]?, C[i₂]? with
+    | some s₁, some s₂ =>
+      let sc := feedback g s₁
+      (match expectedSc with | none => true | some esc => decide (esc = sc)) &&
+      decide (1 ≤ m → m = 1) &&
+      decide (m = 1) &&
+      decide (s₁ ≠ s₂) &&
+      decide (s₁ ≠ g) &&
+      decide (s₂ ≠ g) &&
+      decide (feedback g s₂ = sc)
+    | _, _ => false
+  | .childRef sc refIdx rawPi rawTau =>
+    match verified[refIdx]?, parsePerm p rawPi, parsePerm c rawTau with
+    | some refNode, some pi, some tau =>
+      (match expectedSc with | none => true | some esc => decide (esc = sc)) &&
+      decide (m ≤ refNode.depth) &&
+      allBool (fun s => inList (applySym (pi, tau) s) (filterBucket C g sc)) refNode.cands
+    | _, _, _ => false
+
+theorem checkGuessReason_sound {p c : Nat}
+    (verified : List (VerifiedLowerNode p c))
+    (hver : ∀ v ∈ verified, ¬ SolvableSet v.cands v.depth)
+    (C : List (Code p c)) (hpd : PairwiseDistinct C) (m : Nat) (g : Code p c)
+    (expectedSc : Option Score) (reason : RawGuessReason)
+    (hok : checkGuessReason verified C m g expectedSc reason = true) :
+    ∃ sc : Score,
+      (match expectedSc with | none => True | some esc => esc = sc) ∧
+      ¬ SolvableSet (filterBucket C g sc) m := by
+  cases reason with
+  | capLeaf sc =>
+    simp only [checkGuessReason, Bool.and_eq_true, decide_eq_true_eq] at hok
+    refine ⟨sc, ?_, unsolvable_of_gt_maxCap (distinct_filterTrue _ hpd) hok.2⟩
+    cases expectedSc with
+    | none => trivial
+    | some esc => simpa using hok.1
+  | collisionPair i₁ i₂ =>
+    simp only [checkGuessReason] at hok
+    cases hs₁ : C[i₁]? with
+    | none => rw [hs₁] at hok; cases hok
+    | some s₁ =>
+      rw [hs₁] at hok
+      cases hs₂ : C[i₂]? with
+      | none => rw [hs₂] at hok; cases hok
+      | some s₂ =>
+        rw [hs₂] at hok
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+        have hm1 : m = 1 := hok.1.1.1.1.2
+        have hs12 : s₁ ≠ s₂ := hok.1.1.1.2
+        have hs1g : s₁ ≠ g := hok.1.1.2
+        have hs2g : s₂ ≠ g := hok.1.2
+        have hfb2 : feedback g s₂ = feedback g s₁ := hok.2
+        refine ⟨feedback g s₁, ?_, ?_⟩
+        · cases expectedSc with
+          | none => trivial
+          | some esc => simpa using hok.1.1.1.1.1
+        · rw [hm1]
+          intro ⟨τ, hτ⟩
+          have hm₁ : s₁ ∈ filterBucket C g (feedback g s₁) := by
+            refine mem_filterTrue.mpr ⟨getElem?_mem hs₁, ?_⟩
+            simp [hs1g]
+          have hm₂ : s₂ ∈ filterBucket C g (feedback g s₁) := by
+            refine mem_filterTrue.mpr ⟨getElem?_mem hs₂, ?_⟩
+            simp [hs2g, hfb2]
+          have h1 : τ [] = s₁ := (solvesWithin_one_iff τ s₁).mp (hτ s₁ hm₁)
+          have h2 : τ [] = s₂ := (solvesWithin_one_iff τ s₂).mp (hτ s₂ hm₂)
+          rw [h1] at h2
+          exact hs12 h2
+  | childRef sc refIdx rawPi rawTau =>
+    simp only [checkGuessReason] at hok
+    cases href : verified[refIdx]? with
+    | none => rw [href] at hok; cases hok
+    | some refNode =>
+      rw [href] at hok
+      cases hpi : parsePerm p rawPi with
+      | none => rw [hpi] at hok; cases hok
+      | some pi =>
+        rw [hpi] at hok
+        cases htau : parsePerm c rawTau with
+        | none => rw [htau] at hok; cases hok
+        | some tau =>
+          rw [htau] at hok
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+          have hunsol_ref := hver refNode (getElem?_mem href)
+          have hsub : ∀ s ∈ refNode.cands, applySym (pi, tau) s ∈ filterBucket C g sc := by
+            intro s hs
+            exact inList_eq_true_iff.mp ((allBool_eq_true_iff.mp hok.2) s hs)
+          refine ⟨sc, ?_, unsolvable_of_sym_subsumption (pi, tau) hunsol_ref hok.1.2 hsub⟩
+          cases expectedSc with
+          | none => trivial
+          | some esc => simpa using hok.1.1
+
+/-- Validated representative `(g_rep, sc_rep)` whose bucket is already verified unsolvable. -/
+abbrev CheckedRep (p c : Nat) := Code p c × Score
+
+def parseAndCheckReps {p c : Nat} (verified : List (VerifiedLowerNode p c))
+    (C : List (Code p c)) (m : Nat) :
+    List (List Nat × Score × RawGuessReason) → Option (List (CheckedRep p c))
+  | [] => some []
+  | (rawG, sc, reason) :: rest =>
+    match parseCode p c rawG, parseAndCheckReps verified C m rest with
+    | some g, some tail =>
+      if checkGuessReason verified C m g (some sc) reason then
+        some ((g, sc) :: tail)
+      else none
+    | _, _ => none
+
+theorem parseAndCheckReps_sound {p c : Nat}
+    (verified : List (VerifiedLowerNode p c))
+    (hver : ∀ v ∈ verified, ¬ SolvableSet v.cands v.depth)
+    (C : List (Code p c)) (hpd : PairwiseDistinct C) (m : Nat)
+    (rawReps : List (List Nat × Score × RawGuessReason))
+    (reps : List (CheckedRep p c))
+    (hok : parseAndCheckReps verified C m rawReps = some reps) :
+    ∀ pair ∈ reps, ¬ SolvableSet (filterBucket C pair.1 pair.2) m := by
+  induction rawReps generalizing reps with
+  | nil =>
+    simp [parseAndCheckReps] at hok
+    subst hok
+    intro _ h; cases h
+  | cons head tail ih =>
+    match head with
+    | (rawG, sc, reason) =>
+    simp only [parseAndCheckReps] at hok
+    cases hg : parseCode p c rawG with
+    | none => rw [hg] at hok; cases hok
+    | some g =>
+      rw [hg] at hok
+      cases htail : parseAndCheckReps verified C m tail with
+      | none => rw [htail] at hok; cases hok
+      | some repTail =>
+        rw [htail] at hok
+        cases hchk : checkGuessReason verified C m g (some sc) reason with
+        | false => rw [hchk] at hok; cases hok
+        | true =>
+          rw [hchk] at hok
+          simp at hok
+          subst hok
+          intro pair hp
+          cases hp with
+          | head =>
+            let ⟨sc', hsc_eq, hunsol⟩ :=
+              checkGuessReason_sound verified hver C hpd m g (some sc) reason hchk
+            dsimp at hsc_eq
+            subst hsc_eq
+            exact hunsol
+          | tail _ hm =>
+            exact ih repTail htail pair hm
+
+/-- Find entry in `entries` matching `g` and check it.
+    When `isFullUniv = true`, `C = allCodes p c`, so `applySym γ s ∈ C` holds by `mem_allCodes` in `O(1)`. -/
+def checkSingleEntry {p c : Nat} (verified : List (VerifiedLowerNode p c))
+    (reps : List (CheckedRep p c)) (C : List (Code p c)) (isFullUniv : Bool) (m : Nat)
+    (entry : RawGuessEntry) : Option (Code p c) :=
+  match entry with
+  | .direct rawG reason =>
+    match parseCode p c rawG with
+    | none => none
+    | some g =>
+      if checkGuessReason verified C m g none reason then some g else none
+  | .orbitSym rawG repIdx rawPi rawTau =>
+    match parseCode p c rawG, reps[repIdx]?, parsePerm p rawPi, parsePerm c rawTau with
+    | some g, some (gRep, scRep), some pi, some tau =>
+      let γ : GameSym p c := (pi, tau)
+      let stabOk :=
+        if isFullUniv then true
+        else allBool (fun s => inList (applySym γ s) C) (filterBucket C gRep scRep)
+      if decide (applySym γ gRep = g) && stabOk then
+        some g
+      else none
+    | _, _, _, _ => none
+
+def collectRefutedGuesses {p c : Nat} (verified : List (VerifiedLowerNode p c))
+    (reps : List (CheckedRep p c)) (C : List (Code p c)) (isFullUniv : Bool) (m : Nat) :
+    List RawGuessEntry → Option (List (Code p c))
+  | [] => some (reps.map Prod.fst)
+  | e :: es =>
+    match checkSingleEntry verified reps C isFullUniv m e,
+          collectRefutedGuesses verified reps C isFullUniv m es with
+    | some g, some rest => some (g :: rest)
+    | _, _ => none
+
+theorem collectRefutedGuesses_sound {p c : Nat}
+    (verified : List (VerifiedLowerNode p c))
+    (hver : ∀ v ∈ verified, ¬ SolvableSet v.cands v.depth)
+    (reps : List (CheckedRep p c))
+    (hreps : ∀ pair ∈ reps, ¬ SolvableSet (filterBucket C pair.1 pair.2) m)
+    (C : List (Code p c)) (hpd : PairwiseDistinct C)
+    (isFullUniv : Bool) (hfull : isFullUniv = true → C = allCodes p c)
+    (m : Nat) (entries : List RawGuessEntry) (covered : List (Code p c))
+    (hok : collectRefutedGuesses verified reps C isFullUniv m entries = some covered) :
+    ∀ g ∈ covered, ∃ sc : Score, ¬ SolvableSet (filterBucket C g sc) m := by
+  induction entries generalizing covered with
+  | nil =>
+    simp [collectRefutedGuesses] at hok
+    subst hok
+    intro g hg
+    let ⟨pair, hpair, hfst⟩ := List.mem_map.mp hg
+    subst hfst
+    exact ⟨pair.2, hreps pair hpair⟩
+  | cons e es ih =>
+    simp only [collectRefutedGuesses] at hok
+    cases he : checkSingleEntry verified reps C isFullUniv m e with
+    | none => rw [he] at hok; cases hok
+    | some g₀ =>
+      rw [he] at hok
+      cases hes : collectRefutedGuesses verified reps C isFullUniv m es with
+      | none => rw [hes] at hok; cases hok
+      | some rest =>
+        rw [hes] at hok
+        simp at hok
+        subst hok
+        intro g hg
+        cases hg with
+        | head =>
+          cases e with
+          | direct rawG reason =>
+            simp only [checkSingleEntry] at he
+            cases hpg : parseCode p c rawG with
+            | none => rw [hpg] at he; cases he
+            | some gParsed =>
+              rw [hpg] at he
+              cases hchk : checkGuessReason verified C m gParsed none reason with
+              | false => rw [hchk] at he; cases he
+              | true =>
+                rw [hchk] at he
+                simp at he
+                subst he
+                let ⟨sc, _, hunsol⟩ :=
+                  checkGuessReason_sound verified hver C hpd m gParsed none reason hchk
+                exact ⟨sc, hunsol⟩
+          | orbitSym rawG repIdx rawPi rawTau =>
+            simp only [checkSingleEntry] at he
+            cases hpg : parseCode p c rawG with
+            | none => rw [hpg] at he; cases he
+            | some gParsed =>
+              rw [hpg] at he
+              cases hrep : reps[repIdx]? with
+              | none => rw [hrep] at he; cases he
+              | some repPair =>
+                rw [hrep] at he
+                cases hpi : parsePerm p rawPi with
+                | none => rw [hpi] at he; cases he
+                | some pi =>
+                  rw [hpi] at he
+                  cases htau : parsePerm c rawTau with
+                  | none => rw [htau] at he; cases he
+                  | some tau =>
+                    rw [htau] at he
+                    let stabOk :=
+                      if isFullUniv then true
+                      else allBool (fun s => inList (applySym (pi, tau) s) C)
+                        (filterBucket C repPair.1 repPair.2)
+                    cases hcond : (decide (applySym (pi, tau) repPair.1 = gParsed) && stabOk) with
+                    | false => rw [hcond] at he; cases he
+                    | true =>
+                      rw [hcond] at he
+                      simp at he
+                      subst he
+                      simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+                      have hunsol_rep := hreps repPair (getElem?_mem hrep)
+                      have hstab : ∀ s ∈ filterBucket C repPair.1 repPair.2,
+                          applySym (pi, tau) s ∈ C := by
+                        intro s hs
+                        cases hfu : isFullUniv
+                        · have hso : allBool (fun s => inList (applySym (pi, tau) s) C)
+                              (filterBucket C repPair.1 repPair.2) = true := by
+                            dsimp only [stabOk] at hcond
+                            simpa [hfu] using hcond.2
+                          exact inList_eq_true_iff.mp ((allBool_eq_true_iff.mp hso) s hs)
+                        · rw [hfull hfu]
+                          exact mem_allCodes (applySym (pi, tau) s)
+                      exact ⟨repPair.2,
+                        bucket_unsolvable_of_guess_sym (pi, tau) hcond.1 hstab hunsol_rep⟩
+        | tail _ hm =>
+          exact ih rest hes g hm
+
+/-- Check a single `RawLowerNode` given the prefix `verified` of earlier DAG nodes. -/
+def checkLowerNode (p c : Nat) (verified : List (VerifiedLowerNode p c))
+    (node : RawLowerNode) : Option (VerifiedLowerNode p c) :=
+  match decodeNodeCandidates p c node with
+  | none => none
+  | some ⟨C, hpd⟩ =>
+    let ok : Bool :=
+      match node.rule with
+      | .emptyDepth =>
+        decide (node.depth = 0) && decide (1 ≤ C.length)
+      | .capBound =>
+        decide (maxCap p c node.depth < C.length)
+      | .subsumed refIdx rawPi rawTau =>
+        match verified[refIdx]?, parsePerm p rawPi, parsePerm c rawTau with
+        | some refNode, some pi, some tau =>
+          decide (node.depth ≤ refNode.depth) &&
+          allBool (fun s => inList (applySym (pi, tau) s) C) refNode.cands
+        | _, _, _ => false
+      | .allGuessesCapBound =>
+        match node.depth with
+        | 0 => false
+        | m + 1 =>
+          allBool (fun g =>
+            anyBool (fun sc => decide (maxCap p c m < (filterBucket C g sc).length))
+              (validNonWinScores p c)
+          ) (allCodes p c)
+      | .branchGuesses rawReps entries =>
+        match node.depth with
+        | 0 => false
+        | m + 1 =>
+          match parseAndCheckReps verified C m rawReps with
+          | none => false
+          | some reps =>
+            match collectRefutedGuesses verified reps C node.useAllCodes m entries with
+            | none => false
+            | some covered =>
+              allBool (fun g => inList g covered) (allCodes p c)
+    if ok then some ⟨node.depth, C, hpd⟩ else none
+
+theorem checkLowerNode_sound {p c : Nat}
+    (verified : List (VerifiedLowerNode p c))
+    (hver : ∀ v ∈ verified, ¬ SolvableSet v.cands v.depth)
+    (node : RawLowerNode) (vOut : VerifiedLowerNode p c)
+    (hok : checkLowerNode p c verified node = some vOut) :
+    ¬ SolvableSet vOut.cands vOut.depth := by
+  simp only [checkLowerNode] at hok
+  cases hdec : decodeNodeCandidates p c node with
+  | none => rw [hdec] at hok; cases hok
+  | some cPair =>
+    rw [hdec] at hok
+    match cPair with
+    | ⟨C, hpd⟩ =>
+    dsimp only at hok
+    cases hrule : node.rule with
+    | emptyDepth =>
+      rw [hrule] at hok
+      cases hcond : (decide (node.depth = 0) && decide (1 ≤ C.length)) with
+      | false => rw [hcond] at hok; cases hok
+      | true =>
+        rw [hcond] at hok
+        simp at hok
+        subst hok
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+        rw [hcond.1]
+        cases C with
+        | nil => simp at hcond
+        | cons s _ =>
+          intro ⟨σ, hσ⟩
+          exact hσ s (List.Mem.head _)
+    | capBound =>
+      rw [hrule] at hok
+      cases hcond : decide (maxCap p c node.depth < C.length) with
+      | false => rw [hcond] at hok; cases hok
+      | true =>
+        rw [hcond] at hok
+        simp at hok
+        subst hok
+        simp only [decide_eq_true_eq] at hcond
+        exact unsolvable_of_gt_maxCap hpd hcond
+    | subsumed refIdx rawPi rawTau =>
+      rw [hrule] at hok
+      cases href : verified[refIdx]? with
+      | none => rw [href] at hok; cases hok
+      | some refNode =>
+        rw [href] at hok
+        cases hpi : parsePerm p rawPi with
+        | none => rw [hpi] at hok; cases hok
+        | some pi =>
+          rw [hpi] at hok
+          cases htau : parsePerm c rawTau with
+          | none => rw [htau] at hok; cases hok
+          | some tau =>
+            rw [htau] at hok
+            cases hcond : (decide (node.depth ≤ refNode.depth) &&
+                allBool (fun s => inList (applySym (pi, tau) s) C) refNode.cands) with
+            | false => rw [hcond] at hok; cases hok
+            | true =>
+              rw [hcond] at hok
+              simp at hok
+              subst hok
+              simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+              have hunsol_ref := hver refNode (getElem?_mem href)
+              have hsub : ∀ s ∈ refNode.cands, applySym (pi, tau) s ∈ C := by
+                intro s hs
+                exact inList_eq_true_iff.mp ((allBool_eq_true_iff.mp hcond.2) s hs)
+              exact unsolvable_of_sym_subsumption (pi, tau) hunsol_ref hcond.1 hsub
+    | allGuessesCapBound =>
+      rw [hrule] at hok
+      cases hd : node.depth with
+      | zero => rw [hd] at hok; cases hok
+      | succ m =>
+        rw [hd] at hok
+        cases hcond : allBool (fun g =>
+            anyBool (fun sc => decide (maxCap p c m < (filterBucket C g sc).length))
+              (validNonWinScores p c)) (allCodes p c) with
+        | false => rw [hcond] at hok; cases hok
+        | true =>
+          rw [hcond] at hok
+          simp at hok
+          subst hok
+          dsimp only
+          rw [hd]
+          intro ⟨σ, hσ⟩
+          let g := σ []
+          have hg_ok := (allBool_eq_true_iff.mp hcond) g (mem_allCodes g)
+          let ⟨sc, _, hsc_gt⟩ := anyBool_eq_true_iff.mp hg_ok
+          simp only [decide_eq_true_eq] at hsc_gt
+          have hunsol_b := unsolvable_of_gt_maxCap (distinct_filterTrue _ hpd) hsc_gt
+          exact refute_first_guess hunsol_b σ rfl hσ
+    | branchGuesses rawReps entries =>
+      rw [hrule] at hok
+      cases hd : node.depth with
+      | zero => rw [hd] at hok; cases hok
+      | succ m =>
+        rw [hd] at hok
+        cases hreps : parseAndCheckReps verified C m rawReps with
+        | none => rw [hreps] at hok; cases hok
+        | some reps =>
+          rw [hreps] at hok
+          cases hcov : collectRefutedGuesses verified reps C node.useAllCodes m entries with
+          | none => rw [hcov] at hok; cases hok
+          | some covered =>
+            rw [hcov] at hok
+            cases hcond : allBool (fun g => inList g covered) (allCodes p c) with
+            | false => rw [hcond] at hok; cases hok
+            | true =>
+              rw [hcond] at hok
+              simp at hok
+              subst hok
+              dsimp only
+              rw [hd]
+              intro ⟨σ, hσ⟩
+              let g := σ []
+              have hg_in : g ∈ covered :=
+                inList_eq_true_iff.mp ((allBool_eq_true_iff.mp hcond) g (mem_allCodes g))
+              have hfull : node.useAllCodes = true → C = allCodes p c := by
+                intro hu
+                simp [decodeNodeCandidates, hu] at hdec
+                exact hdec.symm
+              have hreps_snd := parseAndCheckReps_sound verified hver C hpd m rawReps reps hreps
+              have hcov_snd :=
+                collectRefutedGuesses_sound verified hver reps hreps_snd C hpd
+                  node.useAllCodes hfull m entries covered hcov
+              let ⟨sc, hunsol_b⟩ := hcov_snd g hg_in
+              exact refute_first_guess hunsol_b σ rfl hσ
+
+/-- Process all DAG nodes sequentially in topological order. -/
+def checkLowerNodes (p c : Nat) (acc : List (VerifiedLowerNode p c)) :
+    List RawLowerNode → Option (List (VerifiedLowerNode p c))
+  | [] => some acc
+  | n :: ns =>
+    match checkLowerNode p c acc n with
+    | none => none
+    | some v => checkLowerNodes p c (acc ++ [v]) ns
+
+theorem checkLowerNodes_sound {p c : Nat}
+    (acc : List (VerifiedLowerNode p c))
+    (hacc : ∀ v ∈ acc, ¬ SolvableSet v.cands v.depth)
+    (ns : List RawLowerNode) (out : List (VerifiedLowerNode p c))
+    (hok : checkLowerNodes p c acc ns = some out) :
+    ∀ v ∈ out, ¬ SolvableSet v.cands v.depth := by
+  induction ns generalizing acc with
+  | nil =>
+    simp [checkLowerNodes] at hok
+    subst hok
+    exact hacc
+  | cons n ns ih =>
+    simp only [checkLowerNodes] at hok
+    cases hv : checkLowerNode p c acc n with
+    | none => rw [hv] at hok; cases hok
+    | some v =>
+      rw [hv] at hok
+      have hv_snd := checkLowerNode_sound acc hacc n v hv
+      apply ih (acc ++ [v]) _ hok
+      intro u hu
+      cases List.mem_append.mp hu with
+      | inl h1 => exact hacc u h1
+      | inr h2 =>
+        cases h2 with
+        | head => exact hv_snd
+        | tail _ hm => cases hm
+
+/-- Top-level boolean lower-bound certificate checker (`¬ Achievable p c d`). -/
+def checkLower (p c d : Nat) (cert : RawLowerCert) : Bool :=
+  match checkLowerNodes p c [] cert.nodes with
+  | none => false
+  | some verified =>
+    match verified[cert.rootIdx]? with
+    | none => false
+    | some rootNode =>
+      decide (d ≤ rootNode.depth)
+
+/-- **Lower-Bound Certificate Soundness Theorem**:
+    If `checkLower p c d cert = true`, then for EVERY adaptive strategy `σ : Strategy p c`,
+    there exists a valid secret `s : Code p c` that `σ` FAILS to solve within `d` guesses. -/
+theorem checkLower_sound {p c d : Nat} (cert : RawLowerCert)
+    (hok : checkLower p c d cert = true) :
+    ∀ strategy : Strategy p c, ∃ secret : Code p c, ¬ solvesWithin strategy secret d := by
+  simp only [checkLower] at hok
+  cases hall : checkLowerNodes p c [] cert.nodes with
+  | none => rw [hall] at hok; cases hok
+  | some verified =>
+    rw [hall] at hok
+    cases hroot : verified[cert.rootIdx]? with
+    | none => rw [hroot] at hok; cases hok
+    | some rootNode =>
+      rw [hroot] at hok
+      simp only [decide_eq_true_eq] at hok
+      have hunsol_all := checkLowerNodes_sound [] (fun _ h => nomatch h) cert.nodes verified hall
+      have hunsol_root : ¬ SolvableSet rootNode.cands rootNode.depth :=
+        hunsol_all rootNode (getElem?_mem hroot)
+      intro σ
+      apply Classical.byContradiction
+      intro hno
+      apply hunsol_root
+      refine ⟨σ, ?_⟩
+      intro s _
+      have hs_d : solvesWithin σ s d :=
+        Classical.byContradiction fun hns => hno ⟨s, hns⟩
+      exact solvesWithin_mono hok hs_d
+
+end ABVerify
