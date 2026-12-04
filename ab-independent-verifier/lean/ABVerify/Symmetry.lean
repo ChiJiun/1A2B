@@ -178,13 +178,14 @@ theorem map_finList_getElem {α : Type} (xs : List α) :
   | cons x xs ih =>
     simp only [List.length_cons, finList, List.map_cons, List.map_map]
     congr 1
-    exact ih
 
 theorem map_finList_codeGet {p c : Nat} (x : Code p c) :
     (finList p).map (codeGet x) = x.syms := by
   cases x with
-  | mk syms hlen _ =>
-    subst hlen
+  | mk syms hlen distinct =>
+    cases hlen
+    change (finList syms.length).map
+      (fun i : Fin syms.length => syms[i.val]'i.isLt) = syms
     exact map_finList_getElem syms
 
 theorem getElem_finList (n : Nat) (i : Nat) (hi : i < (finList n).length) :
@@ -253,7 +254,8 @@ theorem permutePos_symm_left {p c : Nat} (π : FinPerm p) (x : Code p c) :
     permutePos π.symm (permutePos π x) = x := by
   apply Code.ext
   have h : (permutePos π.symm (permutePos π x)).syms = (finList p).map (codeGet x) := by
-    simp only [permutePos, FinPerm.symm]
+    change (finList p).map (fun i => codeGet (permutePos π x) (π.inv i)) =
+      (finList p).map (codeGet x)
     congr 1
     funext i
     rw [codeGet_permutePos, π.right_inv]
@@ -282,25 +284,27 @@ theorem mem_filterTrue {α : Type} {pred : α → Bool} {xs : List α} {x : α} 
   induction xs with
   | nil => simp [filterTrue]
   | cons z zs ih =>
-    simp only [filterTrue]
     cases hpz : pred z
-    · simp only [ih, List.mem_cons]
+    · simp only [filterTrue, hpz, Bool.false_eq_true, ↓reduceIte, ih, List.mem_cons]
       constructor
-      · intro ⟨hmem, hp⟩; exact ⟨Or.inr hmem, hp⟩
-      · intro ⟨hmem, hp⟩
-        cases hmem with
-        | inl heq => subst heq; rw [hpz] at hp; cases hp
-        | inr hm => exact ⟨hm, hp⟩
-    · simp only [List.mem_cons, ih]
+      · intro ⟨hm, hp⟩
+        exact ⟨Or.inr hm, hp⟩
+      · intro ⟨hm, hp⟩
+        cases hm with
+        | inl heq =>
+          subst x
+          simp [hpz] at hp
+        | inr hm' => exact ⟨hm', hp⟩
+    · simp only [filterTrue, hpz, ↓reduceIte, ih, List.mem_cons]
       constructor
       · intro h
         cases h with
-        | inl heq => subst heq; exact ⟨Or.inl rfl, hpz⟩
+        | inl heq => subst x; exact ⟨Or.inl rfl, hpz⟩
         | inr hm => exact ⟨Or.inr hm.1, hm.2⟩
-      · intro ⟨hmem, hp⟩
-        cases hmem with
+      · intro ⟨hm, hp⟩
+        cases hm with
         | inl heq => exact Or.inl heq
-        | inr hm => exact Or.inr ⟨hm, hp⟩
+        | inr hm' => exact Or.inr ⟨hm', hp⟩
 
 theorem distinct_filterTrue {α : Type} (pred : α → Bool) {xs : List α}
     (hxs : PairwiseDistinct xs) : PairwiseDistinct (filterTrue pred xs) := by
@@ -340,7 +344,7 @@ theorem countMatching_comp_perm {n : Nat} (π : FinPerm n) (pred : Fin n → Boo
     funext hpred_iff
   rw [hfun]
   rw [countMatching_inList_eq_length (distinct_finList n) hS_inv_pd (fun y _ => mem_finList y)]
-  simp [length_filterTrue]
+  simpa [S] using length_filterTrue pred (finList n)
 
 theorem exactMatches_map_pair {α β : Type} [DecidableEq β]
     (fg fs : α → β) (u : List α) :
@@ -474,7 +478,7 @@ theorem solvesFrom_conjStrategy {p c : Nat} (γ : GameSym p c) (τ_strat : Strat
       right
       apply ih
       have hg_eq : applySym γ (conjStrategy γ τ_strat h) = g' := by
-        simp [conjStrategy, applySym_symm_right]
+        simp [g', conjStrategy, applySym_symm_right]
       have hfb_eq : feedback (conjStrategy γ τ_strat h) s = feedback g' (applySym γ s) := by
         rw [← feedback_applySym γ (conjStrategy γ τ_strat h) s, hg_eq]
       simp only [mapHistorySym, List.map_append, List.map_cons, List.map_nil]

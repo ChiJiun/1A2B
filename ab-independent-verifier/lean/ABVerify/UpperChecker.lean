@@ -114,7 +114,7 @@ def walkUpperCert {p c : Nat} (nodes : NatTrie (CheckedUpperNode p c))
   | (_, sc) :: rest =>
     match lookupNodeEdge nodes u sc with
     | some v => walkUpperCert nodes v rest
-    | none => 0
+    | none => walkUpperCert nodes 0 rest
 
 theorem walkUpperCert_append_singleton {p c : Nat}
     (nodes : NatTrie (CheckedUpperNode p c)) (u : Nat)
@@ -124,12 +124,10 @@ theorem walkUpperCert_append_singleton {p c : Nat}
       | some v => v
       | none => 0 := by
   induction h generalizing u with
-  | nil =>
-    simp only [List.nil_append, walkUpperCert]
-    cases lookupNodeEdge nodes u entry.2 <;> rfl
+  | nil => rfl
   | cons head tail ih =>
     simp only [List.cons_append, walkUpperCert]
-    cases lookupNodeEdge nodes u head.2 with
+    cases hedge : lookupNodeEdge nodes u head.2 with
     | none =>
       exact ih 0
     | some v =>
@@ -206,13 +204,14 @@ theorem checkUpper_sound {p c k : Nat} (cert : RawUpperCert)
     rw [hnodes] at hok
     cases hroot : NatTrie.get? trieBits cert.root nodes with
     | none =>
-      rw [hroot] at hok; cases hok
+      simp [checkUpper, hnodes, hroot] at hok
     | some rootPair =>
-      rw [hroot] at hok
+      have hok' : allBool (fun s => replaySecret nodes rootPair.1 cert.root s k) (allCodes p c) = true := by
+        simpa [checkUpper, hnodes, hroot] using hok
       let fallback := rootPair.1
       refine ⟨certToStrategy nodes fallback cert.root, ?_⟩
       intro s
-      have hall := (allBool_eq_true_iff.mp hok) s (mem_allCodes s)
+      have hall := (allBool_eq_true_iff.mp hok') s (mem_allCodes s)
       exact replaySecret_sound nodes fallback cert.root s [] k hall
 
 end ABVerify

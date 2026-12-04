@@ -166,7 +166,7 @@ theorem countMatching_single {α : Type} [DecidableEq α] {u : List α} {y : α}
     simp only [countMatching]
     by_cases hzy : z = y
     · subst hzy
-      have hzero : countMatching (fun x => if x = z then true else false) zs = 0 := by
+      have hzero : countMatching (fun x => decide (x = z)) zs = 0 := by
         apply countMatching_eq_zero_of_forall_false
         intro w hw
         have hzw : w ≠ z := fun hwz => hne w hw hwz.symm
@@ -175,7 +175,7 @@ theorem countMatching_single {α : Type} [DecidableEq α] {u : List α} {y : α}
     · cases hy with
       | head => exact absurd rfl hzy
       | tail _ hy' =>
-        simp [hzy, ih hy']
+        simpa [hzy] using ih hy'
 
 theorem countMatching_disjoint_or {α : Type} (p q : α → Bool) (u : List α)
     (hdisj : ∀ x ∈ u, ¬ (p x = true ∧ q x = true)) :
@@ -188,11 +188,13 @@ theorem countMatching_disjoint_or {α : Type} (p q : α → Bool) (u : List α)
     have hxs : ∀ z ∈ xs, ¬ (p z = true ∧ q z = true) :=
       fun z hz => hdisj z (List.Mem.tail _ hz)
     simp only [countMatching, ih hxs]
-    cases hp : p x <;> cases hq : q x
-    · simp
-    · simp; omega
-    · simp; omega
-    · exfalso; exact hx ⟨hp, hq⟩
+    by_cases hp : p x = true
+    · by_cases hq : q x = true
+      · exact False.elim (hx ⟨hp, hq⟩)
+      · simp [hp, hq] <;> omega
+    · by_cases hq : q x = true
+      · simp [hp, hq] <;> omega
+      · simp [hp, hq] <;> omega
 
 theorem countMatching_inList_eq_length {α : Type} [DecidableEq α]
     {u ys : List α} (hu : PairwiseDistinct u) (hys : PairwiseDistinct ys)
@@ -258,16 +260,17 @@ theorem mem_extendCode {p c : Nat} (tail : Code p c) (cand : List (Symbol c))
       · intro h
         cases h with
         | inl heq =>
-          exact ⟨z, List.Mem.head _, hz, congrArg Code.syms heq⟩
+          exact ⟨z, Or.inl rfl, hz, congrArg Code.syms heq⟩
         | inr hrest =>
           let ⟨x, hx, hnot, hsyms⟩ := hrest
-          exact ⟨x, List.Mem.tail _ hx, hnot, hsyms⟩
+          exact ⟨x, Or.inr hx, hnot, hsyms⟩
       · intro ⟨x, hx, hnot, hsyms⟩
         cases hx with
-        | head =>
+        | inl heq =>
+          subst x
           left
           exact Code.ext hsyms
-        | tail _ hx' =>
+        | inr hx' =>
           right
           exact ⟨x, hx', hnot, hsyms⟩
     · next hz =>
@@ -388,7 +391,6 @@ theorem permCount_mul_factorial {p c : Nat} (hpc : p ≤ c) :
     have hstep : c - p = (c - (p + 1)) + 1 := by omega
     have hfac : factorial (c - p) = (c - p) * factorial (c - (p + 1)) := by
       rw [hstep, factorial]
-      simp [← hstep]
     have hassoc : (c - p) * permCount c p * factorial (c - (p + 1)) =
         permCount c p * ((c - p) * factorial (c - (p + 1))) := by
       rw [Nat.mul_comm (c - p) (permCount c p), Nat.mul_assoc]
@@ -401,12 +403,12 @@ theorem length_extendCode_add_count {p c : Nat} (tail : Code p c) (cand : List (
   induction cand with
   | nil => rfl
   | cons x xs ih =>
-    simp only [extendCode, countMatching, List.length_cons]
-    cases hin : inList x tail.syms
-    · simp only [dif_pos rfl, List.length_cons]
+    by_cases hin : inList x tail.syms = false
+    · simp [extendCode, countMatching, hin]
       omega
-    · have htf : ¬ (true = false) := fun h => Bool.noConfusion h
-      simp only [dif_neg htf]
+    · have htrue : inList x tail.syms = true := by
+        cases hval : inList x tail.syms <;> simp_all
+      simp [extendCode, countMatching, hin, htrue]
       omega
 
 theorem code_le_alphabet {p c : Nat} (s : Code p c) : p ≤ c := by

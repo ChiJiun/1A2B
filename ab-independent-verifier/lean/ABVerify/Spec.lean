@@ -81,11 +81,15 @@ theorem checkDistinct_eq_true_iff {α : Type} [DecidableEq α] {xs : List α} :
       · intro h
         cases h with
         | cons hne hpd => exact hpd
-    · simp only [Bool.not_true, Bool.false_and, false_iff]
-      intro h
-      cases h with
-      | cons hne _ =>
-        exact hne x (inList_eq_true_iff.mp hin) rfl
+    · have hmem : x ∈ xs := inList_eq_true_iff.mp hin
+      constructor
+      · intro h
+        simp [hin] at h
+      · intro hpd
+        cases hpd with
+        | cons hne _ =>
+          have hbad : False := hne x hmem rfl
+          cases hbad
 
 instance instDecidablePairwiseDistinct {α : Type} [DecidableEq α] (xs : List α) :
     Decidable (PairwiseDistinct xs) :=
@@ -226,7 +230,13 @@ theorem exactMatches_eq_length_iff {α : Type} [DecidableEq α] {xs ys : List α
       · subst hxy
         have h1 : (if x = x then 1 else 0) + exactMatches xs ys = xs.length + 1 ↔
             exactMatches xs ys = xs.length := by
-          simp
+          constructor
+          · intro h
+            simp at h
+            omega
+          · intro h
+            simp
+            omega
         rw [h1, ih hlen]
         simp
       · have h0 : (if x = y then 1 else 0) = 0 := if_neg hxy
@@ -248,15 +258,19 @@ theorem feedback_eq_win_iff {p c : Nat} {g s : Code p c} :
   · intro hgs
     subst hgs
     have ha : exactMatches g.syms g.syms = p := by
-      rw [← g.length_eq]
-      exact (exactMatches_eq_length_iff rfl).mpr rfl
+      have hlen : g.syms.length = g.syms.length := rfl
+      have hmatches : exactMatches g.syms g.syms = g.syms.length :=
+        (exactMatches_eq_length_iff hlen).mpr rfl
+      simpa [g.length_eq] using hmatches
     have hsub : ∀ y ∈ g.syms, inList y g.syms = true :=
       fun y hy => inList_eq_true_iff.mpr hy
     have hmis : misplacedAux g.syms g.syms g.syms = 0 := by
-      clear ha hsub hlen
-      induction g.syms with
-      | nil => rfl
-      | cons x xs ih => simp [misplacedAux, ih]
+      have self_zero {α : Type} [DecidableEq α] (full xs : List α) :
+          misplacedAux full xs xs = 0 := by
+        induction xs with
+        | nil => rfl
+        | cons x xs ih => simp [misplacedAux, ih]
+      exact self_zero g.syms g.syms
     have hb : (feedback g g).2 = 0 := by
       rw [feedback_cows_eq_misplaced, hmis]
     exact Prod.ext ha hb
@@ -415,6 +429,7 @@ theorem ab_eq_of_bounds {p c k : Nat} (hk : 1 ≤ k)
       let ⟨σ, hσ⟩ := achievable_mono (k₂ := k - 1) (by omega) hm_spec
       let ⟨s, hs⟩ := hlb σ
       hs (hσ s)
+  change findFirst (Achievable p c) 0 k₀ = k
   omega
 
 end ClassicalMin
