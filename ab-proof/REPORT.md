@@ -20,7 +20,7 @@ Before any search, all prior clues for $\mathrm{AB}(5, 9)$ were independently re
 | Second-guess orbits under $\mathrm{Stab}([g_0])$ | — | 35 (sum = 15,120) | 35 (sum = 15,120) | Exact |
 | Optimal second-guess worst bucket on `0A3B` | 852 | 852 (`[1,0,5,6,7]`) | 852 (`1,0,5,6,7`) | Exact |
 
-### 1.2 Phase 1 Benchmark Results: `AB(5, 5)` through `AB(5, 10)`
+### 1.2 Phase 1 Benchmark Results: `AB(5, 5)` through `AB(5, 11)`
 
 All upper-bound strategy certificates and lower-bound impossibility certificates below were independently verified from scratch by the zero-dependency standalone verifier `ab-verifier` (which shares zero code with `ab-core` or `ab-solver` and never trusts stored candidate sets).
 
@@ -31,14 +31,16 @@ All upper-bound strategy certificates and lower-bound impossibility certificates
 | **7** | 2,520 | 13 | **6** | **6** | **6** | 10,337 (combined) | 0.665 s | 8.64 MB | 0.069 s / 0.012 s |
 | **8** | 6,720 | 16 | **7** | **7** | **7** | 55,383 / 2,238 | 1,530.81 s / 2.39 s | 17.42 MB / 8.29 MB | 527.58 s / 0.053 s |
 | **9** | 15,120 | 18 | **7** | **7** | **7** | 21,640 / 18,486 | 112.28 s / 19.03 s | 22.98 MB / 13.00 MB | 105.76 s / 0.064 s |
-| **10** | 30,240 | 19 | **7** | **8** | **$[7, 8]$** | 9 / 9,745 | 5.03 s / 5.04 s | 11.73 MB / 20.89 MB | 0.826 s / 0.058 s |
+| **10** | 30,240 | 19 | **7** | **7** | **7** | 9 / imported d7 (d8: 9,745) | 5.03 s / imported (d8: 5.04 s) | 11.73 MB / — (d8: 20.89 MB) | 0.826 s / 0.361 s (d8: 0.058 s) |
+| **11** | 55,440 | 19 | **7** | **8** | **$[7, 8]$** | 0 / 20,333 | 2.18 s / 47.53 s | 6.58 MB / 35.64 MB | 2.471 s / 0.123 s |
 
 **Key Phase 1 Discoveries:**
 1. **Exact values established and independently certified**:
-   $$\mathrm{AB}(5, 5) = 6, \quad \mathrm{AB}(5, 6) = 6, \quad \mathrm{AB}(5, 7) = 6, \quad \mathrm{AB}(5, 8) = 7, \quad \mathrm{AB}(5, 9) = 7.$$
-2. **Tight verified bounds for $\mathrm{AB}(5, 10)$**: $7 \le \mathrm{AB}(5, 10) \le 8$.
-   - The lower bound $\mathrm{AB}(5, 10) \ge 7$ is certified purely by capacity bounds in 0.826 s (`7` `BRANCH` nodes, `35,115` `CAP` leaves, `0` `BASE3` leaves).
-   - The upper bound $\mathrm{AB}(5, 10) \le 8$ is certified by a 38,995-node tree (`avg = 6.0198`) in which **only 63 of 30,240 secrets** require 8 guesses. Moreover, **18 of the 19** first-guess feedback buckets (including `0A3B` of size 6,400, `1A2B` of size 4,200, `1A1B` of size 3,600, and `0A1B` of size 2,400) already admit verified depth-7 sub-strategies; only `0A2B` (size 7,800) remains open at depth 6 (failing beam-16 minimax over 304,655 states as well as all 36 $g_2$ orbits under capacity-ratio and entropy ordering).
+   $$\mathrm{AB}(5, 5) = 6, \quad \mathrm{AB}(5, 6) = 6, \quad \mathrm{AB}(5, 7) = 6, \quad \mathrm{AB}(5, 8) = 7, \quad \mathrm{AB}(5, 9) = 7, \quad \mathrm{AB}(5, 10) = 7.$$
+   - For $\mathrm{AB}(5, 10)$, the lower bound $\mathrm{AB}(5, 10) \ge 7$ is certified purely by capacity bounds in 0.826 s (`7` `BRANCH` nodes, `35,115` `CAP` leaves, `0` `BASE3` leaves). The upper bound $\mathrm{AB}(5, 10) \le 7$ is certified by `results/ab_5_10/ab_5_10_upper_d7.strategy.cert` (32,929 nodes, `avg = 5.9317`, imported from `ab5/out/xcheck/ab_5_10_upper_k7.json` and independently verified across all 30,240 secrets by `ab-verifier` in 0.361 s); an additional 8-guess tree (`ab_5_10_upper_d8.strategy.cert`, 38,995 nodes, only 63/30,240 secrets at depth 8) produced natively by beamed search is also archived.
+2. **Tight verified bounds for $\mathrm{AB}(5, 11)$**: $7 \le \mathrm{AB}(5, 11) \le 8$.
+   - The lower bound $\mathrm{AB}(5, 11) \ge 7$ is certified purely by capacity bounds in 2.471 s (`2` `BRANCH` nodes, `36` `CAP` leaves, `0` `BASE3` leaves).
+   - The upper bound $\mathrm{AB}(5, 11) \le 8$ is certified by a 70,932-node tree (`avg = 6.3100`) in which 828 of 55,440 secrets require 8 guesses. At depth 7, 17 of the 19 first-guess feedback branches (covering 32,640 of 55,440 secrets) have verified depth-7 sub-strategies archived in `results/ab_5_11/branches/`; bounded heuristic attempts on the remaining two branches `0A1B` (7,200 secrets) and `0A2B` (15,600 secrets) did not find depth-7 sub-strategies (non-exhaustive; details in `results/ab_5_11/analysis_ab511.txt`).
 
 ---
 
@@ -115,7 +117,7 @@ To analyze structural laws and conjectures beyond $p = 5$, we solved and indepen
 | **$p=2$** | **2** | **3** | **3** | **4** | — | — | — | — |
 | **$p=3$** | **4** | **4** | **4** | **5** | **5** | **6** | **6** | **6** |
 | **$p=4$** | **5** | **5** | **5** | **6** | **6** | **6** | **7** | — |
-| **$p=5$** | **6** | **6** | **6** | **7** | **7** | **$[7,8]$** | — | — |
+| **$p=5$** | **6** | **6** | **6** | **7** | **7** | **7** | **$[7,8]$** | — |
 
 ### 3.1 General Theorems for Arbitrary `AB(p, c)`
 
@@ -173,5 +175,8 @@ All experiments were executed on a 12th Gen Intel Core i5-1235U (10 physical cor
 | `AB(5,8) >= 7` | `results/ab_5_8/ab_5_8_lower_d6.refute.cert` | 1,188,752 | `18e23effd5d93798ed8073779d55dced3d38a608b6a24a179b7f8b20433e1b1c` | VERIFIED (527.58 s) |
 | `AB(5,9) <= 7` | `results/ab_5_9/ab_5_9_upper_d7.strategy.cert` | 516,021 | `87c438656bedecace12774afb841dcc644dee62274502734c18f7e83b4e9f568` | VERIFIED (0.064 s) |
 | `AB(5,9) >= 7` | `results/ab_5_9/ab_5_9_lower_d6.refute.cert` | 1,706,042 | `a06394e425d6250ba5635130a654d2b1edad30dd6fecc8b078ca733fb26f7fab` | VERIFIED (105.76 s) |
+| `AB(5,10) <= 7` | `results/ab_5_10/ab_5_10_upper_d7.strategy.cert` | 933,492 | `a902c96b2355f4a968aa5da6d859ce0d5e0320b9415ffe8c21e4ad892102d705` | VERIFIED (0.361 s) |
 | `AB(5,10) <= 8` | `results/ab_5_10/ab_5_10_upper_d8.strategy.cert` | 1,109,486 | `4736c6351c9bc1b07370d61c360103aba5e1d3bd04917d6577e152ae09055d97` | VERIFIED (0.058 s) |
 | `AB(5,10) >= 7` | `results/ab_5_10/ab_5_10_lower_d6.refute.cert` | 632,355 | `7789b9ffb25a4d18f98b9878889ba0eff9eece4755a84d5c6eb38b2cc855d0ab` | VERIFIED (0.826 s) |
+| `AB(5,11) <= 8` | `results/ab_5_11/ab_5_11_upper_d8.strategy.cert` | 2,063,866 | `a8c68694da283b9c7e2327f126154ef4840bc1f9b6daa9338b996dbcd03328a5` | VERIFIED (0.123 s) |
+| `AB(5,11) >= 7` | `results/ab_5_11/ab_5_11_lower_d6.refute.cert` | 755 | `d488d6bf439e8c7a88c91e50eac8351bf25695cb55a8a32c6b46b5fb514271f5` | VERIFIED (2.471 s) |

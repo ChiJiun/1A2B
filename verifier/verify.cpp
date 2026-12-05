@@ -46,7 +46,8 @@ int response(const std::string& text) {
             "invalid response: " + text);
     const int exact = number(text.substr(0, a));
     const int misplaced = number(text.substr(a + 1, text.size() - a - 2));
-    require(exact <= p && misplaced <= p - exact, "response out of range: " + text);
+    require(exact <= p && misplaced <= p - exact && !(exact == p - 1 && misplaced == 1),
+            "response out of range: " + text);
     return exact * (p + 1) + misplaced;
 }
 
@@ -498,6 +499,7 @@ void checkLower(Game& game, const std::string& filename, int firstReply, int rem
     for (const auto& block : blocks) {
         require(!covered2[block.guess], "duplicate second-guess orbit");
         const State second = game.bucket(first, block.guess, block.reply);
+        require(!second.empty(), "second-guess bucket is empty");
         std::vector<Action> stabilizer;
         for (const auto& action : group) {
             if (transform(game, action, block.guess) == block.guess) stabilizer.push_back(action);

@@ -34,4 +34,4 @@ ab-verifier verify-upper results/ab_5_9/ab_5_9_upper_d7.strategy.cert
 ab-verifier verify-lower results/ab_5_9/ab_5_9_lower_d6.refute.cert --threads 12
 ```
 
-See [REPORT.md](REPORT.md) for the full mathematical formulation, soundness proofs, verified benchmark tables (`AB(5, 5)` through `AB(5, 10)` and `AB(1..4, c)`), certificate checksums, and theoretical analysis.
+See [REPORT.md](REPORT.md) for the full mathematical formulation, soundness proofs, verified benchmark tables (`AB(5, 5)` through `AB(5, 11)` and `AB(1..4, c)`), certificate checksums, and theoretical analysis.

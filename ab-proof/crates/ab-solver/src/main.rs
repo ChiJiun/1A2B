@@ -200,6 +200,7 @@ fn cmd_solve(opts: SolveCliOpts) {
 
     let mut proven_lb: usize = initial_lb;
     let mut proven_ub: Option<usize> = None;
+    let mut branch_ub: Option<usize> = None;
     let mut strat_cert_path: Option<String> = None;
     let mut strat_cert_sha: Option<String> = None;
     let mut strat_nodes: usize = 0;
@@ -214,6 +215,13 @@ fn cmd_solve(opts: SolveCliOpts) {
         || opts.max_g2 > 0
         || opts.only_g2.is_some()
         || opts.timeout_secs.is_some();
+
+    if mode != "upper" && (is_heuristic || only_r1_idx.is_some()) {
+        eprintln!(
+            "Error: upper-only/heuristic flags (--upper-beam, --beam-d*, --only-r1, --only-g2, --max-g2, --timeout-secs) are only allowed with --mode upper"
+        );
+        std::process::exit(1);
+    }
 
     let solver = ExactSolver::new(
         &game,
@@ -247,7 +255,7 @@ fn cmd_solve(opts: SolveCliOpts) {
                     let path = out_dir.join(format!("branch_r1_{}_d{}.strategy.cert", fb_str, d));
                     let (nodes, sha) = write_strategy_cert(&game, d - 1, &branch_root, &path)
                         .expect("write branch strategy cert");
-                    proven_ub = Some(d);
+                    branch_ub = Some(d);
                     strat_nodes = nodes;
                     strat_cert_path = Some(path.display().to_string());
                     strat_cert_sha = Some(sha);
@@ -512,6 +520,8 @@ fn cmd_solve(opts: SolveCliOpts) {
   "lower_bound": {},
   "upper_bound": {},
   "exact_value": {},
+  "branch_r1": {},
+  "branch_upper_bound": {},
   "cap_table": {{
     "cap2_global": {},
     "cap3_global": {},
@@ -564,6 +574,10 @@ fn cmd_solve(opts: SolveCliOpts) {
             .map(|x| x.to_string())
             .unwrap_or_else(|| "null".to_string()),
         exact_val
+            .map(|x| x.to_string())
+            .unwrap_or_else(|| "null".to_string()),
+        json_opt_str(&only_r1_idx.as_ref().map(|(s, _)| s.clone())),
+        branch_ub
             .map(|x| x.to_string())
             .unwrap_or_else(|| "null".to_string()),
         cap.cap2_global,
@@ -680,26 +694,43 @@ fn main() {
             let beam_d3: Option<usize> = parse_arg(&args, "--beam-d3")
                 .map(|s| s.parse().expect("invalid --beam-d3"));
             let upper_score_mode: u8 = match parse_arg(&args, "--score").as_deref() {
+                None | Some("minimax") => 0,
                 Some("ratio") => 1,
                 Some("entropy") => 2,
                 Some("hybrid") => 3,
                 Some("worst-w") => 4,
                 Some("mix") => 5,
                 Some("cubic") => 6,
-                _ => 0,
+                Some(other) => {
+                    eprintln!(
+                        "Unknown --score '{}'; expected one of: minimax, ratio, entropy, hybrid, worst-w, mix, cubic",
+                        other
+                    );
+                    std::process::exit(1);
+                }
             };
             let only_r1 = parse_arg(&args, "--only-r1");
             let only_g2 = parse_arg(&args, "--only-g2");
             let par_mode: u8 = match parse_arg(&args, "--par-mode").as_deref() {
+                None | Some("g2") => 0,
                 Some("r2") => 1,
                 Some("d5") => 2,
-                _ => 0,
+                Some(other) => {
+                    eprintln!("Unknown --par-mode '{}'; expected one of: g2, r2, d5", other);
+                    std::process::exit(1);
+                }
             };
             let max_g2: usize = parse_arg(&args, "--max-g2")
                 .map(|s| s.parse().expect("invalid --max-g2"))
                 .unwrap_or(0);
-            let timeout_secs: Option<f64> = parse_arg(&args, "--timeout-secs")
-                .map(|s| s.parse().expect("invalid --timeout-secs"));
+            let timeout_secs: Option<f64> = parse_arg(&args, "--timeout-secs").map(|s| {
+                let v: f64 = s.parse().expect("invalid --timeout-secs");
+                if !v.is_finite() || v < 0.0 {
+                    eprintln!("Invalid --timeout-secs '{}': must be finite and >= 0", s);
+                    std::process::exit(1);
+                }
+                v
+            });
             let verbose = !has_flag(&args, "--quiet");
             cmd_solve(SolveCliOpts {
                 p,

@@ -115,9 +115,14 @@ def read_cert_lines(path: Path) -> Tuple[List[str], str]:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as e:
         raise SpecError(f"File is not valid UTF-8: {e}") from e
-    lines = text.splitlines()
-    if not lines:
+    text = text.replace("\r\n", "\n")
+    if "\r" in text:
+        raise SpecError("Bare CR line ending not allowed (use LF or CRLF)")
+    if text.endswith("\n"):
+        text = text[:-1]
+    if not text:
         raise SpecError("Empty certificate file")
+    lines = text.split("\n")
     for idx, line in enumerate(lines, start=1):
         if line == "":
             raise SpecError(f"Blank line not allowed at line {idx}")
@@ -929,6 +934,10 @@ def parse_refute_cert(path: Path) -> Tuple[int, int, int, int, List[RefuteNode],
                 raise SpecError(
                     f"Topological violation at node {nid}: ISO target {target_id} is not < {nid}"
                 )
+            if nodes[target_id].rule != "BRANCH":
+                raise SpecError(
+                    f"ISO at node {nid} targets non-BRANCH node {target_id} ({nodes[target_id].rule})"
+                )
             sigma = parse_perm(toks[4], c, f"node {nid} ISO sigma")
             rho = parse_perm(toks[5], p, f"node {nid} ISO rho")
             nodes.append(
@@ -1114,6 +1123,7 @@ def verify_lower(path: Path, syntax_only: bool = False, skip_base3: bool = False
     cap_elapsed = time.perf_counter() - t_cap0
 
     verified: Dict[int, Tuple[int, FrozenSet[Tuple[int, ...]]]] = {}
+    ambiguous_branches: Set[int] = set()
     visit_counts: Dict[str, int] = {
         "BASE0": 0,
         "BASE1": 0,
@@ -1179,6 +1189,10 @@ def verify_lower(path: Path, syntax_only: bool = False, skip_base3: bool = False
             return
 
         if nd.rule == "ISO":
+            if nd.iso_target in ambiguous_branches:
+                raise SpecError(
+                    f"ISO at node {nid} references BRANCH node {nd.iso_target} verified under multiple distinct states"
+                )
             if nd.iso_target not in verified:
                 raise SpecError(
                     f"ISO at node {nid} references target {nd.iso_target} not yet verified in DFS order"
@@ -1260,7 +1274,11 @@ def verify_lower(path: Path, syntax_only: bool = False, skip_base3: bool = False
                     child_codes = bs.extract_codes(child_mask)
                     check_node(cid_i, ext_h, child_codes, child_d)
 
-            verified[nid] = (d, frozenset(s_codes))
+            cur_state = (d, frozenset(s_codes))
+            if nid in verified and verified[nid] != cur_state:
+                ambiguous_branches.add(nid)
+            else:
+                verified[nid] = cur_state
             return
 
         raise SpecError(f"Unhandled rule {nd.rule!r} at node {nid}")

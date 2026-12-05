@@ -10,7 +10,7 @@
     "cargo_version": "cargo 1.91.1 (ea2d97820 2025-10-10)",
     "rustflags": "-C target-cpu=native",
     "python_reference": "Python 3.12.3",
-    "parent_git_head": "4fd1724 (ab-proof is an untracked standalone directory under workspace root)"
+    "parent_git_head": "11b083f"
   },
   "phase1_ab5_experiments": [
     {
@@ -254,8 +254,8 @@
       "cap4_global": 2226,
       "cap5_global_ub": 14316,
       "lower_bound": 7,
-      "upper_bound": 8,
-      "exact_value": null,
+      "upper_bound": 7,
+      "exact_value": 7,
       "threads": 12,
       "lower_run": {
         "command": "ab-solver solve --p 5 --c 10 --threads 12 --out-dir results/ab_5_10 --mode lower --depth 6 --leaf-depth 3",
@@ -306,6 +306,61 @@
         "verifier_status": "VERIFIED",
         "verifier_seconds": 0.826,
         "rules_checked": {"branch": 7, "cap": 35115, "base3": 0, "base2": 0, "iso": 0}
+      }
+    },
+    {
+      "p": 5,
+      "c": 11,
+      "secret_count": 55440,
+      "nonterm_feedbacks": 19,
+      "g2_orbits": 36,
+      "cap2_global": 20,
+      "cap3_global": 251,
+      "cap4_global": 2472,
+      "cap5_global_ub": 18494,
+      "lower_bound": 7,
+      "upper_bound": 8,
+      "exact_value": null,
+      "threads": 6,
+      "lower_run": {
+        "command": "ab-solver solve --p 5 --c 11 --threads 6 --out-dir results/ab_5_11 --mode lower --depth 6 --leaf-depth 3",
+        "states_explored": 0,
+        "canonical_states_stored": 0,
+        "memo_hits": 0,
+        "memo_misses": 0,
+        "runtime_seconds": 2.181,
+        "peak_memory_mb": 6.582
+      },
+      "upper_run": {
+        "command": "ab-solver solve --p 5 --c 11 --threads 6 --out-dir results/ab_5_11 --mode upper --depth 8 --upper-beam 4",
+        "states_explored": 20333,
+        "canonical_states_stored": 15272,
+        "memo_hits": 2294,
+        "memo_misses": 15572,
+        "runtime_seconds": 47.533,
+        "peak_memory_mb": 35.641
+      },
+      "upper_cert": {
+        "path": "results/ab_5_11/ab_5_11_upper_d8.strategy.cert",
+        "nodes": 70932,
+        "bytes": 2063866,
+        "sha256": "a8c68694da283b9c7e2327f126154ef4840bc1f9b6daa9338b996dbcd03328a5",
+        "verifier_status": "VERIFIED",
+        "verifier_log": "results/verify_logs/verify_upper_ab_5_11_d8.log",
+        "verifier_seconds": 0.123,
+        "avg_guesses": 6.3100,
+        "depth_histogram": [1, 5, 40, 661, 5963, 24981, 22961, 828]
+      },
+      "lower_cert": {
+        "path": "results/ab_5_11/ab_5_11_lower_d6.refute.cert",
+        "refuted_depth": 6,
+        "nodes": 3,
+        "bytes": 755,
+        "sha256": "d488d6bf439e8c7a88c91e50eac8351bf25695cb55a8a32c6b46b5fb514271f5",
+        "verifier_status": "VERIFIED",
+        "verifier_log": "results/verify_logs/verify_lower_ab_5_11_d6.log",
+        "verifier_seconds": 2.471,
+        "rules_checked": {"branch": 2, "cap": 36, "base3": 0, "base2": 0, "iso": 0}
       }
     }
   ]

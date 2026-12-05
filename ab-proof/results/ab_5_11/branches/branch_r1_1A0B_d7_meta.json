@@ -8,7 +8,7 @@
   "threads": 6,
   "refute_leaf_depth": 3,
   "lower_bound": 6,
-  "upper_bound": 7,
+  "upper_bound": null,
   "exact_value": null,
   "cap_table": {
     "cap2_global": 20,
@@ -18,9 +18,9 @@
   },
   "timing_seconds": {
     "capacity": 10.700646,
-    "lower_search": 0.000000,
+    "lower_search": 0.0,
     "upper_search": 1.372168,
-    "total": 12.120940
+    "total": 12.12094
   },
   "peak_memory_bytes": 14651392,
   "peak_memory_mb": 13.973,
@@ -46,5 +46,7 @@
     "refute_path": null,
     "refute_nodes": 0,
     "refute_sha256": null
-  }
+  },
+  "branch_r1": "1A0B",
+  "branch_upper_bound": 7
 }

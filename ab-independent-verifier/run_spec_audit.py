@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-BASE = Path(r"D:\Code\GitHub Desktop\1A2B")
+BASE = Path(__file__).resolve().parent.parent
 RESULTS = BASE / "ab-proof" / "results"
 VERIFIER = BASE / "ab-independent-verifier" / "check_abproof_spec.py"
 LOGS = BASE / "ab-independent-verifier" / "logs"

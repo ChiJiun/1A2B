@@ -38,9 +38,9 @@ pub struct SolverConfig {
     pub beam_d5: Option<usize>,
     pub beam_d4: Option<usize>,
     pub beam_d3: Option<usize>,
-    /// Ordering heuristic for upper-bound search (`0` = minimax, `1` = cap-ratio, `2` = entropy/sum_sq, `3` = hybrid, `4` = worst-w).
+    /// Ordering heuristic for upper-bound search (`0` = minimax, `1` = cap-ratio, `2` = entropy/sum_sq, `3` = hybrid, `4` = worst-w, `5` = mix, `6` = cubic).
     pub upper_score_mode: u8,
-    /// Parallelism mode inside `solve_upper_r1` (`0` = parallel over g2 orbits, `1` = parallel over r2 buckets).
+    /// Parallelism mode inside `solve_upper_r1` (`0` = parallel over g2 orbits, `1` = parallel over r2 buckets, `2` = parallel over depth-5 sub-nodes).
     pub par_mode: u8,
     /// Optional limit on top g2 orbits tested in `solve_upper_r1` (0 = all surviving).
     pub max_g2: usize,
@@ -185,9 +185,9 @@ impl<'a> ExactSolver<'a> {
         for r in 0..m {
             let c = counts[r] as u64;
             if c > 0 {
-                let c2 = c * c;
-                sum_sq += c2;
-                sum_cube += c2 * c;
+                let c2 = c.saturating_mul(c);
+                sum_sq = sum_sq.saturating_add(c2);
+                sum_cube = sum_cube.saturating_add(c2.saturating_mul(c));
                 let ub = (child_ubs[r] as u64).max(1);
                 let ratio = (c * 1_000_000) / ub;
                 if ratio > max_ratio_ppm {
@@ -847,7 +847,10 @@ impl<'a> ExactSolver<'a> {
             let g = self.find_2_solving_guess_with_stab(&cands, &stab0, &[r1_fb_idx])?;
             return Some(self.build_depth2_strategy(g, &cands));
         }
-        if rem < 5 || self.cfg.num_threads <= 1 {
+        if (rem < 5 || self.cfg.num_threads <= 1)
+            && self.cfg.only_g2.is_none()
+            && self.cfg.max_g2 == 0
+        {
             let abort = AtomicBool::new(false);
             return self.solve_upper_node(
                 &cands,
@@ -892,7 +895,7 @@ impl<'a> ExactSolver<'a> {
             if max_nt <= 1 {
                 return Some(self.build_depth2_strategy(g2, &cands));
             }
-            if max_nt <= 2 {
+            if rem >= 3 && max_nt <= 2 {
                 return Some(self.build_depth3_from_le2_buckets(g2, &cands));
             }
             scored.push(self.score_guess(rem, max_nt, &counts, &child_ubs, g2));
@@ -1545,29 +1548,29 @@ impl<'a> ExactSolver<'a> {
             return Some(self.build_depth2_strategy(g, cands));
         }
 
-        // Canonical-state memoization lookup
-        let (canon_key, perm_to_canon) = if n <= CANON_SIZE_LIMIT {
-            canonicalize_candidate_set(self.game, cands)
-        } else {
-            (cands.to_vec(), Perm::identity(self.game.p, self.game.c))
-        };
-
-        {
-            let tt = self.upper_tt.read().unwrap();
-            if let Some(entry) = tt.get(&canon_key) {
-                if entry.max_impossible >= depth {
-                    self.stats.memo_hits.fetch_add(1, Ordering::Relaxed);
-                    return None;
-                }
-                if let Some((d_sol, ref strat)) = entry.solvable {
-                    if d_sol <= depth {
+        // Canonical-state memoization lookup (only when n <= CANON_SIZE_LIMIT)
+        let canon_entry: Option<(Vec<u32>, Perm)> = if n <= CANON_SIZE_LIMIT {
+            let (canon_key, perm_to_canon) = canonicalize_candidate_set(self.game, cands);
+            {
+                let tt = self.upper_tt.read().unwrap();
+                if let Some(entry) = tt.get(&canon_key) {
+                    if entry.max_impossible >= depth {
                         self.stats.memo_hits.fetch_add(1, Ordering::Relaxed);
-                        return Some(strat.map_perm(self.game, &perm_to_canon.inverse()));
+                        return None;
+                    }
+                    if let Some((d_sol, ref strat)) = entry.solvable {
+                        if d_sol <= depth {
+                            self.stats.memo_hits.fetch_add(1, Ordering::Relaxed);
+                            return Some(strat.map_perm(self.game, &perm_to_canon.inverse()));
+                        }
                     }
                 }
             }
-        }
-        self.stats.memo_misses.fetch_add(1, Ordering::Relaxed);
+            self.stats.memo_misses.fetch_add(1, Ordering::Relaxed);
+            Some((canon_key, perm_to_canon))
+        } else {
+            None
+        };
 
         // Precompute child bucket capacity bounds
         let m = self.game.num_nonterm_fb;
@@ -1625,13 +1628,17 @@ impl<'a> ExactSolver<'a> {
                 if max_nt <= 1 {
                     self.stats.add_sym(self.game.num_codes, tested);
                     let strat = self.build_depth2_strategy(g, cands);
-                    self.store_upper_solvable(canon_key, depth, &strat, &perm_to_canon);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
                     return Some(strat);
                 }
                 if max_nt <= 2 {
                     self.stats.add_sym(self.game.num_codes, tested);
                     let strat = self.build_depth3_from_le2_buckets(g, cands);
-                    self.store_upper_solvable(canon_key, depth, &strat, &perm_to_canon);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
                     return Some(strat);
                 }
                 scored.push(self.score_guess(depth, max_nt, &counts, &child_ubs, g));
@@ -1661,12 +1668,16 @@ impl<'a> ExactSolver<'a> {
                 }
                 if max_nt <= 1 {
                     let strat = self.build_depth2_strategy(g, cands);
-                    self.store_upper_solvable(canon_key, depth, &strat, &perm_to_canon);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
                     return Some(strat);
                 }
                 if max_nt <= 2 {
                     let strat = self.build_depth3_from_le2_buckets(g, cands);
-                    self.store_upper_solvable(canon_key, depth, &strat, &perm_to_canon);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
                     return Some(strat);
                 }
                 scored.push(self.score_guess(depth, max_nt, &counts, &child_ubs, g));
@@ -1723,12 +1734,16 @@ impl<'a> ExactSolver<'a> {
                         }
                     }
                     let strat = StrategyNode { guess: g, children };
-                    self.store_upper_solvable(canon_key, depth, &strat, &perm_to_canon);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
                     return Some(strat);
                 }
             }
             if !truncated && !abort.load(Ordering::Relaxed) {
-                self.store_upper_impossible(canon_key, 3);
+                if let Some((ck, _)) = canon_entry {
+                    self.store_upper_impossible(ck, 3);
+                }
             }
             return None;
         }
@@ -1782,13 +1797,17 @@ impl<'a> ExactSolver<'a> {
             if all_ok {
                 children.sort_by_key(|(fb, _)| *fb);
                 let strat = StrategyNode { guess: g, children };
-                self.store_upper_solvable(canon_key, depth, &strat, &perm_to_canon);
+                if let Some((ck, ptc)) = canon_entry {
+                    self.store_upper_solvable(ck, depth, &strat, &ptc);
+                }
                 return Some(strat);
             }
         }
 
         if !truncated && self.is_exact_below(depth) && !abort.load(Ordering::Relaxed) {
-            self.store_upper_impossible(canon_key, depth);
+            if let Some((ck, _)) = canon_entry {
+                self.store_upper_impossible(ck, depth);
+            }
         }
         None
     }
@@ -2306,6 +2325,9 @@ impl<'a> ExactSolver<'a> {
             }
         }
 
+        if abort.load(Ordering::Relaxed) {
+            return None;
+        }
         let final_entries: Vec<(u32, usize, Arc<RefuteNode>)> =
             entries.into_iter().map(|e| e.unwrap()).collect();
         let node = Arc::new(RefuteNode::Branch {

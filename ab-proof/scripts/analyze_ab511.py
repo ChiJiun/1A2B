@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
 Standalone quantitative analysis for AB(5, 11) 7-vs-8 feasibility.
-Re-implements AB(5, 11) rules from scratch, analyzes the verified depth-8 strategy
-certificate, enumerates all 36 Stab([g0]) second-guess orbits, and computes
-bucket-level capacity upper bounds (cap_5_ub(C(g0, r))) and 7-move bottlenecks.
+Re-implements AB(5, 11) feedback rules and first-guess partitions from scratch,
+analyzes the verified depth-8 strategy certificate, enumerates all 36 Stab([g0])
+second-guess orbits, and computes bucket-level capacity upper bounds
+(cap_5_ub(C(g0, r))) using the cap_4_ub table verified by ab-solver/ab-verifier.
 """
 
 from collections import Counter, defaultdict
@@ -40,28 +41,6 @@ CAP4_UB_BY_FB = {
     (3, 1): 120,
     (3, 2): 10,
     (4, 0): 30,
-}
-
-CAP3_BY_FB = {
-    (0, 0): 73,
-    (0, 1): 196,
-    (0, 2): 251,
-    (0, 3): 238,
-    (0, 4): 146,
-    (0, 5): 19,
-    (1, 0): 168,
-    (1, 1): 247,
-    (1, 2): 235,
-    (1, 3): 142,
-    (1, 4): 18,
-    (2, 0): 182,
-    (2, 1): 205,
-    (2, 2): 125,
-    (2, 3): 13,
-    (3, 0): 112,
-    (3, 1): 66,
-    (3, 2): 9,
-    (4, 0): 26,
 }
 
 
@@ -232,7 +211,6 @@ def analyze_strategy_cert(cert_path, codes, code_to_id, masks):
     r1_g2 = {}
     r1_r2_d8 = defaultdict(Counter)  # r1 -> Counter(r2 -> count of d8 secrets)
     r1_r2_sizes = defaultdict(Counter)
-    r1_r2_g3 = {}
     r1_r2_r3_d8 = Counter()
     r1_r2_r3_sizes = Counter()
 

@@ -62,7 +62,7 @@ def main():
         "c": c,
         "depth": depth,
         "nodes": len(nodes),
-        "provenance": "imported from Lane A xcheck JSON and independently verified by ab-verifier",
+        "provenance": "imported from interchange JSON (run ab-verifier verify-upper to verify output)",
         "source_path": str(in_path),
         "source_sha256": in_sha,
         "output_path": str(out_path),
