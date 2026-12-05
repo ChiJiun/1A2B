@@ -60,6 +60,7 @@ git push --force-with-lease origin main
   - **T7（`claimed`）**：`ab-solver` 新增一般化 `--only-r1`／`--par-mode`／分層 beam 與 `compute_cap5_bucket_ub`（僅用於上界，不影響下界；`cargo test -p ab-core --release` 與 `--workspace` release build 全過）。`ab-proof/results/ab_5_11/branches/` 已有 17/19 支首猜分支經 `merge_ab511_d7.py` 逐秘密重放確認（覆蓋 32,640/55,440 秘密，含 `1A1B`）；對 `0A1B` 與 `0A2B` 的 4 組短時間限時啟發搜尋皆未找到 7 手解（詳見 `analysis_ab511.txt`，不推論不存在；已驗證界維持 `7 ≤ AB(5,11) ≤ 8`）。
   - **T8（`review`）**：依僅讀 `SPEC.md` 建構之 `ab-independent-verifier/check_abproof_spec.py` 審計回饋，補齊 `ab-proof/SPEC.md` 六項細節並重跑 `run_spec_audit.py`（25/25 PASS，含 6 項負面篡改測試）。
   - **下一步從哪裡接**：(1) T6：`checkK5Refutation_sound` 已就緒，若需把 `AB(5,10)` 納入 Lean，需針對 30,240 codes / 81,075 G3 列優化 `native_decide` 執行時間（或改由 `lake exe` 預處理＋縮小證明單元）；(2) T7：若要判定 `AB(5,11) = 7` 或 `8`，需登記 `JOBS.md` 長時間 job，針對 `0A1B`（7,200 秘密）進行更廣／更深的 7 手搜尋，或搭配 lane A 新 pruning 嘗試對 `0A2B`（15,600 秘密）做 6 手窮舉反證（`ab(5,11) ≥ 8`）。
+- 12-05 09:46　依 H 指示確立分支與 PR 規範（記於 `AGENTS.md` 第 7 節）：改以工作分支 `lane-b/specs-verifiers-lean-ab511` 開立 PR 進 `main`，由獨立 review agent 審查通過後合併；`feature/lean-4.35-verified-proof-scripts` 之衝突另行處理。
 
 ### Lane X
 

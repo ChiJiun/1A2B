@@ -80,6 +80,14 @@
 - 報告與 README 用中性敘述：不用第二人稱，不寫對話過程、工作階段、工具環境的狀況。
 - 不 commit 執行檔與快取（見 `.gitignore`）。
 
+### 分支與 PR 規範（Branch Policy）
+
+- **`main` 為受保護主幹**：功能與證明開發一律在獨立分支進行，不直接 push 到 `main`，統一經由 PR 合併。
+- **分支命名**：各 lane 使用 `lane-a/<slug>`、`lane-b/<slug>`、`lane-x/<slug>`；跨 lane 協調或基礎設施使用 `coord/<slug>` 或 `feature/<slug>`。
+- **獨立審查與合併門檻**：PR 合併前必須通過獨立審核者（全新 context 的 review agent、另一 lane 或 H）審查並附檢查證據（build／測試／檢查器通過）。
+- **合併策略**：使用 `--merge`（merge commit）以保留單一 commit 對應單一 lane 的邊界；合併後刪除來源工作分支。
+- **衝突隔離**：每個 PR 只解自身與 `main` 的衝突；其他並行分支的衝突留待該分支同步 `main` 時另行處理。
+
 ## 8. 工作階段結束前
 
 1. 更新自己在 BOARD 的列（狀態、下一步）。
