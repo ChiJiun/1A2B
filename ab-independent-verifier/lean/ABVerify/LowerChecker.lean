@@ -412,6 +412,64 @@ theorem historyCompatibleB_eq_true_iff {p c : Nat} {h : History p c} {s : Code p
           intro e he
           exact hcompat e (Or.inr he)
 
+/-- The exact candidate set represented by a history, obtained by filtering all legal codes. -/
+def contextualCandidateSet {p c : Nat} (h : History p c) : List (Code p c) :=
+  filterTrue (historyCompatibleB h) (allCodes p c)
+
+theorem mem_contextualCandidateSet_iff {p c : Nat} {h : History p c} {s : Code p c} :
+    s ∈ contextualCandidateSet h ↔ compatibleWithHistory h s := by
+  rw [contextualCandidateSet, mem_filterTrue]
+  constructor
+  · intro ⟨_, hb⟩
+    exact historyCompatibleB_eq_true_iff.mp hb
+  · intro hcompat
+    exact ⟨mem_allCodes s, historyCompatibleB_eq_true hcompat⟩
+
+theorem compatibleWithHistory_append_single {p c : Nat} {h : History p c}
+    {g s : Code p c} {sc : Score} :
+    compatibleWithHistory (h ++ [(g, sc)]) s ↔
+      compatibleWithHistory h s ∧ feedback g s = sc := by
+  constructor
+  · intro hcompat
+    refine ⟨?_, hcompat (g, sc) (by simp)⟩
+    intro e he
+    exact hcompat e (List.mem_append_left _ he)
+  · rintro ⟨hprev, hlast⟩ e he
+    rcases List.mem_append.mp he with he | he
+    · exact hprev e he
+    · have he' : e = (g, sc) := List.mem_singleton.mp he
+      subst e
+      exact hlast
+
+theorem mem_contextualCandidateSet_append_iff {p c : Nat} {h : History p c}
+    {g s : Code p c} {sc : Score} :
+    s ∈ contextualCandidateSet (h ++ [(g, sc)]) ↔
+      compatibleWithHistory h s ∧ feedback g s = sc := by
+  rw [mem_contextualCandidateSet_iff, compatibleWithHistory_append_single]
+
+/-- A nonterminal history extension is exactly its feedback bucket (the terminal guess is excluded). -/
+theorem mem_contextualCandidateSet_append_iff_filterBucket {p c : Nat}
+    {h : History p c} {g s : Code p c} {sc : Score}
+    (hsc : sc ≠ (p, 0)) :
+    s ∈ contextualCandidateSet (h ++ [(g, sc)]) ↔
+      s ∈ filterBucket (contextualCandidateSet h) g sc := by
+  change s ∈ contextualCandidateSet (h ++ [(g, sc)]) ↔
+    s ∈ filterTrue (fun x => decide (x ≠ g) && decide (feedback g x = sc))
+      (contextualCandidateSet h)
+  rw [mem_contextualCandidateSet_append_iff, mem_filterTrue]
+  simp only [Bool.and_eq_true, decide_eq_true_eq]
+  constructor
+  · rintro ⟨hcompat, hfb⟩
+    refine ⟨mem_contextualCandidateSet_iff.mpr hcompat, ?_, hfb⟩
+    intro hsg
+    subst s
+    apply hsc
+    calc
+      sc = feedback g g := hfb.symm
+      _ = (p, 0) := (feedback_eq_win_iff).mpr rfl
+  · rintro ⟨hmem, hne, hfb⟩
+    exact ⟨mem_contextualCandidateSet_iff.mp hmem, hfb⟩
+
 /-- Monotonicity of a sum over a list under a pointwise bound. -/
 theorem sumMap_le_of_pointwise {β : Type} (f g : β → Nat) (bs : List β)
     (hle : ∀ b ∈ bs, f b ≤ g b) :
@@ -676,6 +734,18 @@ theorem mem_contextualResponseScores_iff {p c : Nat} {h : History p c}
     exact ⟨hm.1, contextualResponsePossibleB_eq_true_iff.mp hm.2⟩
   · rintro ⟨hvalid, hwitness⟩
     exact mem_filterTrue.mpr ⟨hvalid, contextualResponsePossibleB_eq_true_iff.mpr hwitness⟩
+
+theorem mem_contextualResponseScores_iff_candidateSet {p c : Nat} {h : History p c}
+    {g : Code p c} {sc : Score} :
+    sc ∈ contextualResponseScores h g ↔
+      sc ∈ validNonWinScores p c ∧
+        ∃ s ∈ contextualCandidateSet h, s ≠ g ∧ feedback g s = sc := by
+  rw [mem_contextualResponseScores_iff]
+  constructor
+  · rintro ⟨hvalid, s, hs, hcompat, hne, hfb⟩
+    exact ⟨hvalid, s, mem_contextualCandidateSet_iff.mpr hcompat, hne, hfb⟩
+  · rintro ⟨hvalid, s, hs, hne, hfb⟩
+    exact ⟨hvalid, s, mem_allCodes s, mem_contextualCandidateSet_iff.mp hs, hne, hfb⟩
 
 theorem contextualResponseScores_complete {p c : Nat} {h : History p c}
     {g s : Code p c} (hcompat : compatibleWithHistory h s) (hne : s ≠ g) :
