@@ -774,6 +774,79 @@ theorem contextualSolvableSet_length_le_of_contextualResponseScores
     (fun _h₀ _g _s hcompat hne => contextualResponseScores_complete hcompat hne)
     hcap hconsistent hpd hsol
 
+def maximumNatList : List Nat → Nat
+  | [] => 0
+  | n :: ns => max n (maximumNatList ns)
+
+theorem le_maximumNatList_of_mem {xs : List Nat} {n : Nat} (h : n ∈ xs) :
+    n ≤ maximumNatList xs := by
+  induction xs with
+  | nil => simp at h
+  | cons x xs ih =>
+    simp only [List.mem_cons] at h
+    rcases h with h | h
+    · subst n
+      exact Nat.le_max_left _ _
+    · exact Nat.le_trans (ih h) (Nat.le_max_right _ _)
+
+theorem sumMap_const_zero {β : Type} (xs : List β) :
+    sumMap (fun _ => 0) xs = 0 := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [sumMap, ih]
+
+/--
+The finite dynamic-programming capacity bound for a history. It maximizes over every legal
+guess the conditional immediate win plus the bounds for each possible nonterminal response.
+-/
+def contextualCapacity {p c : Nat} (h : History p c) : Nat → Nat
+  | 0 => 0
+  | 1 => maximumNatList ((allCodes p c).map fun g =>
+      if historyCompatibleB h g then 1 else 0)
+  | d + 2 => maximumNatList ((allCodes p c).map fun g =>
+      (if historyCompatibleB h g then 1 else 0) +
+        sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
+          (contextualResponseScores h g))
+
+theorem contextualCapacity_recurrence {p c : Nat} (h : History p c)
+    (d : Nat) (g : Code p c) :
+    (if historyCompatibleB h g then 1 else 0) +
+      sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) d)
+        (contextualResponseScores h g) ≤ contextualCapacity h (d + 1) := by
+  cases d with
+  | zero =>
+    have hsum : sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) 0)
+        (contextualResponseScores h g) = 0 := by
+      simpa only [contextualCapacity] using
+        (sumMap_const_zero (contextualResponseScores h g))
+    rw [hsum]
+    change (if historyCompatibleB h g then 1 else 0) ≤
+      maximumNatList ((allCodes p c).map fun g' =>
+        if historyCompatibleB h g' then 1 else 0)
+    apply le_maximumNatList_of_mem
+    exact List.mem_map.mpr ⟨g, mem_allCodes g, rfl⟩
+  | succ d =>
+    change (if historyCompatibleB h g then 1 else 0) +
+        sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
+          (contextualResponseScores h g) ≤
+      maximumNatList ((allCodes p c).map fun g' =>
+        (if historyCompatibleB h g' then 1 else 0) +
+          sumMap (fun sc => contextualCapacity (h ++ [(g', sc)]) (d + 1))
+            (contextualResponseScores h g'))
+    apply le_maximumNatList_of_mem
+    exact List.mem_map.mpr ⟨g, mem_allCodes g, rfl⟩
+
+/-- Every solvable candidate set is bounded by the executable contextual recurrence. -/
+theorem contextualSolvableSet_length_le_contextualCapacity {p c : Nat}
+    {h : History p c} {C : List (Code p c)} {d : Nat}
+    (hconsistent : ∀ s ∈ C, compatibleWithHistory h s)
+    (hpd : PairwiseDistinct C)
+    (hsol : ContextualSolvableSet h C d) :
+    C.length ≤ contextualCapacity h d := by
+  exact contextualSolvableSet_length_le_of_contextualResponseScores
+    (cap := contextualCapacity) (contextualCapacity_recurrence)
+    hconsistent hpd hsol
+
 theorem getElem?_mem {α : Type} {xs : List α} {i : Nat} {x : α}
     (h : xs[i]? = some x) : x ∈ xs := by
   induction xs generalizing i with
