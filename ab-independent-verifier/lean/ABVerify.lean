@@ -5,6 +5,8 @@ import ABVerify.UpperChecker
 import ABVerify.LowerChecker
 import ABVerify.CompactOrbitNode7
 import ABVerify.CompactOrbitCap2
+import ABVerify.CompactOrbitCap2Table
+import ABVerify.CompactOrbitFirstGuess
 import ABVerify.Certificate
 import ABVerify.SmallGames
 import ABVerify.Benchmark59
