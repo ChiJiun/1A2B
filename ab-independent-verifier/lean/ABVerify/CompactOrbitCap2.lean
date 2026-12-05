@@ -90,28 +90,6 @@ def contextualResponseScoresFast {p c : Nat} (h : History p c) (g : Code p c) :
   let candidates := contextualCandidateSet h
   contextualResponseScoresOnCandidates candidates g
 
-/-- Filtering a list depends only on the pointwise values of its boolean predicate. -/
-theorem filterTrue_congr_of_pointwise_eq {α : Type} (p q : α → Bool) (xs : List α)
-    (h : ∀ x, p x = q x) : filterTrue p xs = filterTrue q xs := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    cases hp : p x with
-    | false =>
-      cases hq : q x with
-      | false => simp [filterTrue, hp, hq, ih]
-      | true =>
-        have hbad := h x
-        rw [hp, hq] at hbad
-        cases hbad
-    | true =>
-      cases hq : q x with
-      | false =>
-        have hbad := h x
-        rw [hp, hq] at hbad
-        cases hbad
-      | true => simp [filterTrue, hp, hq, ih]
-
 /-- The fast candidate-list implementation returns exactly the original ordered response list. -/
 theorem contextualResponseScoresOnCandidates_eq {p c : Nat}
     (h : History p c) (g : Code p c) :
