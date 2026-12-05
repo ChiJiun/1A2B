@@ -370,6 +370,48 @@ def ContextualSolvableSet {p c : Nat} (h : History p c)
 def compatibleWithHistory {p c : Nat} (h : History p c) (s : Code p c) : Prop :=
   ∀ e ∈ h, feedback e.1 s = e.2
 
+/-- Executable compatibility test for a secret against a finite history. -/
+def historyCompatibleB {p c : Nat} (h : History p c) (s : Code p c) : Bool :=
+  match h with
+  | [] => true
+  | (g, sc) :: rest => decide (feedback g s = sc) && historyCompatibleB rest s
+
+theorem historyCompatibleB_eq_true {p c : Nat} {h : History p c} {s : Code p c}
+    (hcompat : compatibleWithHistory h s) : historyCompatibleB h s = true := by
+  induction h with
+  | nil => rfl
+  | cons entry rest ih =>
+    cases entry with
+    | mk g sc =>
+      have hhead : feedback g s = sc := hcompat (g, sc) (List.Mem.head _)
+      have hrest : compatibleWithHistory rest s := by
+        intro e he
+        exact hcompat e (List.Mem.tail _ he)
+      simp [historyCompatibleB, hhead, ih hrest]
+
+/-- The executable history test is equivalent to propositional compatibility. -/
+theorem historyCompatibleB_eq_true_iff {p c : Nat} {h : History p c} {s : Code p c} :
+    historyCompatibleB h s = true ↔ compatibleWithHistory h s := by
+  induction h with
+  | nil => simp [historyCompatibleB, compatibleWithHistory]
+  | cons entry rest ih =>
+    cases entry with
+    | mk g sc =>
+      simp only [historyCompatibleB, Bool.and_eq_true, decide_eq_true_eq,
+        compatibleWithHistory, List.mem_cons]
+      constructor
+      · intro ⟨hhead, hrest⟩ e he
+        rcases he with he | he
+        · cases he
+          exact hhead
+        · exact ih.mp hrest e he
+      · intro hcompat
+        constructor
+        · exact hcompat (g, sc) (Or.inl rfl)
+        · apply ih.mpr
+          intro e he
+          exact hcompat e (Or.inr he)
+
 /-- Monotonicity of a sum over a list under a pointwise bound. -/
 theorem sumMap_le_of_pointwise {β : Type} (f g : β → Nat) (bs : List β)
     (hle : ∀ b ∈ bs, f b ≤ g b) :
@@ -400,7 +442,8 @@ theorem contextualSolvableSet_length_le
     (hcomplete : ∀ h₀ g s, compatibleWithHistory h₀ s → s ≠ g →
       feedback g s ∈ responses h₀ g)
     (hcap : ∀ h d g,
-      1 + sumMap (fun sc => cap (h ++ [(g, sc)]) d) (responses h g) ≤ cap h (d + 1))
+      (if historyCompatibleB h g then 1 else 0) +
+        sumMap (fun sc => cap (h ++ [(g, sc)]) d) (responses h g) ≤ cap h (d + 1))
     (hconsistent : ∀ s ∈ C, compatibleWithHistory h s)
     (hpd : PairwiseDistinct C)
     (hsol : ContextualSolvableSet h C d) :
@@ -416,7 +459,23 @@ theorem contextualSolvableSet_length_le
     obtain ⟨σ, hσ⟩ := hsol
     let g := σ h
     let C' := filterTrue (fun s => decide (s ≠ g)) C
-    have hC_le : C.length ≤ 1 + C'.length := length_le_one_plus_neq g C hpd
+    have hC_le : C.length ≤
+        (if historyCompatibleB h g then 1 else 0) + C'.length := by
+      by_cases hwin : compatibleWithHistory h g
+      · have hwinB := historyCompatibleB_eq_true hwin
+        simpa [hwinB, C'] using length_le_one_plus_neq g C hpd
+      · have hneq : ∀ s ∈ C, s ≠ g := by
+          intro s hs heq
+          subst s
+          exact hwin (hconsistent g hs)
+        have hwinB : historyCompatibleB h g = false := by
+          cases hb : historyCompatibleB h g with
+          | false => rfl
+          | true => exact False.elim (hwin (historyCompatibleB_eq_true_iff.mp hb))
+        have hlen : C'.length = C.length :=
+          filterTrue_length_of_all_true (fun s => decide (s ≠ g)) C
+            (fun s hs => decide_eq_true (hneq s hs))
+        simp [hwinB, hlen]
     have hmem_scores : ∀ s ∈ C', feedback g s ∈ responses h g := by
       intro s hs
       have hmem := mem_filterTrue.mp hs
@@ -471,12 +530,13 @@ theorem contextualSolvableSet_length_le
       (fun sc => countMatching (fun s => decide (feedback g s = sc)) C')
       (fun sc => cap (h ++ [(g, sc)]) m) (responses h g) hbucket_bound
     calc
-      C.length ≤ 1 + C'.length := hC_le
-      _ ≤ 1 + sumMap (fun sc => countMatching
+      C.length ≤ (if historyCompatibleB h g then 1 else 0) + C'.length := hC_le
+      _ ≤ (if historyCompatibleB h g then 1 else 0) + sumMap (fun sc => countMatching
           (fun s => decide (feedback g s = sc)) C') (responses h g) :=
-        Nat.add_le_add_left hpig 1
-      _ ≤ 1 + sumMap (fun sc => cap (h ++ [(g, sc)]) m) (responses h g) :=
-        Nat.add_le_add_left hsum 1
+        Nat.add_le_add_left hpig _
+      _ ≤ (if historyCompatibleB h g then 1 else 0) +
+          sumMap (fun sc => cap (h ++ [(g, sc)]) m) (responses h g) :=
+        Nat.add_le_add_left hsum _
       _ ≤ cap h (m + 1) := hcap h m g
 
 /-! ### 2. Lower-Bound Certificate Data Types and Executable Checker -/
@@ -567,48 +627,6 @@ theorem anyBool_eq_true_iff {α : Type} {pred : α → Bool} {xs : List α} :
       | inl heq => subst heq; exact Or.inl hpz
       | inr hm => exact Or.inr ⟨z, hm, hpz⟩
 
-/-- Executable compatibility test for a secret against a finite history. -/
-def historyCompatibleB {p c : Nat} (h : History p c) (s : Code p c) : Bool :=
-  match h with
-  | [] => true
-  | (g, sc) :: rest => decide (feedback g s = sc) && historyCompatibleB rest s
-
-theorem historyCompatibleB_eq_true {p c : Nat} {h : History p c} {s : Code p c}
-    (hcompat : compatibleWithHistory h s) : historyCompatibleB h s = true := by
-  induction h with
-  | nil => rfl
-  | cons entry rest ih =>
-    cases entry with
-    | mk g sc =>
-      have hhead : feedback g s = sc := hcompat (g, sc) (List.Mem.head _)
-      have hrest : compatibleWithHistory rest s := by
-        intro e he
-        exact hcompat e (List.Mem.tail _ he)
-      simp [historyCompatibleB, hhead, ih hrest]
-
-/-- The executable history test is equivalent to propositional compatibility. -/
-theorem historyCompatibleB_eq_true_iff {p c : Nat} {h : History p c} {s : Code p c} :
-    historyCompatibleB h s = true ↔ compatibleWithHistory h s := by
-  induction h with
-  | nil => simp [historyCompatibleB, compatibleWithHistory]
-  | cons entry rest ih =>
-    cases entry with
-    | mk g sc =>
-      simp only [historyCompatibleB, Bool.and_eq_true, decide_eq_true_eq,
-        compatibleWithHistory, List.mem_cons]
-      constructor
-      · intro ⟨hhead, hrest⟩ e he
-        rcases he with he | he
-        · cases he
-          exact hhead
-        · exact ih.mp hrest e he
-      · intro hcompat
-        constructor
-        · exact hcompat (g, sc) (Or.inl rfl)
-        · apply ih.mpr
-          intro e he
-          exact hcompat e (Or.inr he)
-
 /-- Per-secret executable test for a consistent, non-winning feedback witness. -/
 def contextualResponseWitnessB {p c : Nat} (h : History p c) (g s : Code p c)
     (sc : Score) : Bool :=
@@ -674,7 +692,8 @@ theorem contextualSolvableSet_length_le_of_contextualResponseScores
     {p c : Nat} {cap : History p c → Nat → Nat}
     {h : History p c} {C : List (Code p c)} {d : Nat}
     (hcap : ∀ h₀ d₀ g,
-      1 + sumMap (fun sc => cap (h₀ ++ [(g, sc)]) d₀)
+      (if historyCompatibleB h₀ g then 1 else 0) +
+        sumMap (fun sc => cap (h₀ ++ [(g, sc)]) d₀)
         (contextualResponseScores h₀ g) ≤ cap h₀ (d₀ + 1))
     (hconsistent : ∀ s ∈ C, compatibleWithHistory h s)
     (hpd : PairwiseDistinct C)
