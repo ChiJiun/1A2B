@@ -77,6 +77,15 @@ theorem filterTrue_comp {α : Type} (p q : α → Bool) (xs : List α) :
   | cons x xs ih =>
     cases hp : p x <;> cases hq : q x <;> simp [filterTrue, hp, hq, ih]
 
+theorem filterTrue_congr_of_pointwise_eq {α : Type}
+    (p q : α → Bool) (xs : List α) (h : ∀ x, p x = q x) :
+    filterTrue p xs = filterTrue q xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    have hxy := h x
+    cases hp : p x <;> cases hq : q x <;> simp_all [filterTrue]
+
 theorem filterTrue_length_of_all_true {α : Type} (pred : α → Bool) (xs : List α)
     (hall : ∀ x ∈ xs, pred x = true) :
     (filterTrue pred xs).length = xs.length := by
@@ -469,6 +478,38 @@ theorem mem_contextualCandidateSet_append_iff_filterBucket {p c : Nat}
       _ = (p, 0) := (feedback_eq_win_iff).mpr rfl
   · rintro ⟨hmem, hne, hfb⟩
     exact ⟨mem_contextualCandidateSet_iff.mp hmem, hfb⟩
+
+theorem contextualCandidateSet_append_eq_filterBucket {p c : Nat}
+    {h : History p c} {g : Code p c} {sc : Score}
+    (hsc : sc ≠ (p, 0)) :
+    contextualCandidateSet (h ++ [(g, sc)]) =
+      filterBucket (contextualCandidateSet h) g sc := by
+  unfold contextualCandidateSet filterBucket
+  rw [filterTrue_comp]
+  apply filterTrue_congr_of_pointwise_eq
+  intro s
+  have hiff :
+      historyCompatibleB (h ++ [(g, sc)]) s = true ↔
+        (historyCompatibleB h s &&
+          (decide (s ≠ g) && decide (feedback g s = sc))) = true := by
+    rw [historyCompatibleB_eq_true_iff, compatibleWithHistory_append_single]
+    simp only [Bool.and_eq_true, decide_eq_true_eq]
+    constructor
+    · rintro ⟨hcompat, hfb⟩
+      refine ⟨historyCompatibleB_eq_true hcompat, ?_, hfb⟩
+      intro hsg
+      subst s
+      apply hsc
+      calc
+        sc = feedback g g := hfb.symm
+        _ = (p, 0) := (feedback_eq_win_iff).mpr rfl
+    · rintro ⟨hcompatB, hne, hfb⟩
+      exact ⟨historyCompatibleB_eq_true_iff.mp hcompatB, hfb⟩
+  cases hleft : historyCompatibleB (h ++ [(g, sc)]) s <;>
+    cases hright :
+      (historyCompatibleB h s &&
+        (decide (s ≠ g) && decide (feedback g s = sc))) <;>
+    simp_all
 
 /-- A symmetry fixing a history preserves which secrets are compatible with it. -/
 theorem compatibleWithHistory_applySym_iff_of_fixedHistory {p c : Nat}
@@ -1146,6 +1187,15 @@ def contextualGuessCapacity {p c : Nat} (h : History p c) : Nat → Code p c →
       (if historyCompatibleB h g then 1 else 0) +
         sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
           (contextualResponseScores h g)
+
+/-- Rewrite a guess capacity at depth `d + 2` without reducing the concrete depth. -/
+theorem contextualGuessCapacity_add_two_eq {p c : Nat} (h : History p c)
+    (g : Code p c) (d : Nat) :
+    contextualGuessCapacity h (d + 2) g =
+      (if historyCompatibleB h g then 1 else 0) +
+        sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
+          (contextualResponseScores h g) := by
+  rfl
 
 /-- Bound one guess by explicit capacity bounds for every non-winning feedback bucket. -/
 theorem contextualGuessCapacity_le_of_responseBounds {p c : Nat}
