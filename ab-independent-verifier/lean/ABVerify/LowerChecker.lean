@@ -1324,6 +1324,27 @@ theorem contextualSolvableSet_length_le_contextualCapacity {p c : Nat}
     (cap := contextualCapacity) (contextualCapacity_recurrence)
     hconsistent hpd hsol
 
+theorem ab510_solvableSet_two_length_le {C : List (Code 5 10)}
+    (hpd : PairwiseDistinct C) (hsol : ContextualSolvableSet [] C 2) :
+    C.length ≤ 20 := by
+  have hconsistent : ∀ s ∈ C, compatibleWithHistory ([] : History 5 10) s := by
+    intro s hs
+    simp [compatibleWithHistory]
+  exact Nat.le_trans
+    (contextualSolvableSet_length_le_contextualCapacity hconsistent hpd hsol)
+    ab510_contextualCapacity_two_le
+
+theorem ab510_no_strategy_solves_all_in_two :
+    ¬ ∃ σ : Strategy 5 10,
+      ∀ s ∈ allCodes 5 10, solvesFrom σ s [] 2 := by
+  rintro ⟨σ, hσ⟩
+  have hsol : ContextualSolvableSet [] (allCodes 5 10) 2 := ⟨σ, hσ⟩
+  have hbound := ab510_solvableSet_two_length_le (distinct_allCodes 5 10) hsol
+  have hcount : (allCodes 5 10).length = 30240 := by
+    rw [length_allCodes]
+    decide
+  omega
+
 theorem getElem?_mem {α : Type} {xs : List α} {i : Nat} {x : α}
     (h : xs[i]? = some x) : x ∈ xs := by
   induction xs generalizing i with
