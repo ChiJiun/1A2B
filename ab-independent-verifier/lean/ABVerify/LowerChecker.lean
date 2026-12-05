@@ -1147,6 +1147,61 @@ def contextualGuessCapacity {p c : Nat} (h : History p c) : Nat → Code p c →
         sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
           (contextualResponseScores h g)
 
+theorem sumMap_le_length_of_pointwise_le_one {β : Type} (f : β → Nat)
+    (xs : List β) (h : ∀ x ∈ xs, f x ≤ 1) : sumMap f xs ≤ xs.length := by
+  induction xs with
+  | nil => simp [sumMap]
+  | cons x xs ih =>
+    simp only [sumMap, List.length_cons]
+    have hx := h x (List.Mem.head _)
+    have htail : sumMap f xs ≤ xs.length :=
+      ih (fun y hy => h y (List.Mem.tail _ hy))
+    omega
+
+theorem contextualCapacity_one_le {p c : Nat} (h : History p c) :
+    contextualCapacity h 1 ≤ 1 := by
+  change maximumNatList ((allCodes p c).map fun g =>
+    if historyCompatibleB h g then 1 else 0) ≤ 1
+  apply maximumNatList_le_iff.mpr
+  intro n hn
+  rcases List.mem_map.mp hn with ⟨g, _, rfl⟩
+  split <;> omega
+
+theorem contextualGuessCapacity_two_le {p c : Nat} (h : History p c) (g : Code p c) :
+    contextualGuessCapacity h 2 g ≤ 1 + (validNonWinScores p c).length := by
+  change (if historyCompatibleB h g then 1 else 0) +
+      sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) 1)
+        (contextualResponseScores h g) ≤ 1 + (validNonWinScores p c).length
+  have hwin : (if historyCompatibleB h g then 1 else 0) ≤ 1 := by
+    split <;> omega
+  have hsum : sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) 1)
+      (contextualResponseScores h g) ≤ (contextualResponseScores h g).length :=
+    sumMap_le_length_of_pointwise_le_one _ _
+      (fun _ _ => contextualCapacity_one_le _)
+  have hlen : (contextualResponseScores h g).length ≤ (validNonWinScores p c).length := by
+    unfold contextualResponseScores
+    rw [length_filterTrue]
+    exact countMatching_le_length _ _
+  omega
+
+theorem contextualCapacity_two_le {p c : Nat} (h : History p c) :
+    contextualCapacity h 2 ≤ 1 + (validNonWinScores p c).length := by
+  change maximumNatList ((allCodes p c).map (contextualGuessCapacity h 2)) ≤
+    1 + (validNonWinScores p c).length
+  apply maximumNatList_le_iff.mpr
+  intro n hn
+  rcases List.mem_map.mp hn with ⟨g, _, rfl⟩
+  exact contextualGuessCapacity_two_le h g
+
+theorem ab510_validNonWinScores_length : (validNonWinScores 5 10).length = 19 := by
+  decide
+
+theorem ab510_contextualCapacity_two_le :
+    contextualCapacity ([] : History 5 10) 2 ≤ 20 := by
+  have h := contextualCapacity_two_le ([] : History 5 10)
+  rw [ab510_validNonWinScores_length] at h
+  omega
+
 theorem contextualCapacity_eq_max_contextualGuessCapacity {p c : Nat}
     (h : History p c) (d : Nat) :
     contextualCapacity h (d + 1) =
