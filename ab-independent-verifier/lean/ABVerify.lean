@@ -3,6 +3,7 @@ import ABVerify.Enumeration
 import ABVerify.Symmetry
 import ABVerify.UpperChecker
 import ABVerify.LowerChecker
+import ABVerify.AB510LowerCapLeaves
 import ABVerify.CompactOrbitNode7
 import ABVerify.CompactOrbitCap2
 import ABVerify.CompactOrbitCap2Table
