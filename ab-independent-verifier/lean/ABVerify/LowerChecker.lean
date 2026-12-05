@@ -1361,6 +1361,38 @@ theorem stripHistoryPrefix_append {α : Type} (pre rest : List α) :
     simp only [List.cons_append, stripHistoryPrefix]
     exact ih rest
 
+/-- A solvability proof after a longer history also yields one after any fixed prefix.
+The strategy for the prefix inserts the omitted suffix before the adaptive continuation. -/
+theorem contextualSolvableSet_appendSuffix_to_prefix {p c : Nat}
+    {pre suffix : History p c} {C : List (Code p c)} {d : Nat}
+    (hsol : ContextualSolvableSet (pre ++ suffix) C d) :
+    ContextualSolvableSet pre C d := by
+  rcases hsol with ⟨σ, hσ⟩
+  let τ : Strategy p c := fun hs =>
+    σ ((pre ++ suffix) ++ stripHistoryPrefix pre hs)
+  refine ⟨τ, ?_⟩
+  intro s hs
+  have hfunc : (fun rest => τ (pre ++ rest)) =
+      (fun rest => σ ((pre ++ suffix) ++ rest)) := by
+    funext rest
+    simp [τ, stripHistoryPrefix_append]
+  have hbase : solvesFrom σ s ((pre ++ suffix) ++ []) d := by
+    simpa using hσ s hs
+  have hleft : solvesFrom (fun rest => τ (pre ++ rest)) s [] d := by
+    rw [hfunc]
+    simpa using (solvesFrom_shift σ s (pre ++ suffix) [] d).mpr hbase
+  simpa using (solvesFrom_shift τ s pre [] d).mp hleft
+
+/-- A longer-history solvability proof is bounded by the capacity at its prefix. -/
+theorem contextualSolvableSet_length_le_contextualCapacity_of_appendSuffix {p c : Nat}
+    {pre suffix : History p c} {C : List (Code p c)} {d : Nat}
+    (hconsistent : ∀ s ∈ C, compatibleWithHistory pre s)
+    (hpd : PairwiseDistinct C)
+    (hsol : ContextualSolvableSet (pre ++ suffix) C d) :
+    C.length ≤ contextualCapacity pre d := by
+  exact contextualSolvableSet_length_le_contextualCapacity hconsistent hpd
+    (contextualSolvableSet_appendSuffix_to_prefix hsol)
+
 /-- Any fresh-state strategy can be replayed after a fixed history by ignoring that prefix. -/
 theorem solvableSet_to_contextualSolvableSet {p c : Nat}
     {h : History p c} {C : List (Code p c)} {d : Nat}
