@@ -359,6 +359,126 @@ theorem unsolvable_of_gt_maxCap {p c : Nat} {C : List (Code p c)} {d : Nat}
   have hle := solvableSet_length_le_maxCap hpd hsol
   omega
 
+/-! ### History-Indexed Capacity Soundness -/
+
+/-- A strategy solves candidate set `C` within `d` further guesses, starting after history `h`. -/
+def ContextualSolvableSet {p c : Nat} (h : History p c)
+    (C : List (Code p c)) (d : Nat) : Prop :=
+  ∃ σ : Strategy p c, ∀ s ∈ C, solvesFrom σ s h d
+
+/-- Propositional compatibility of a secret with all feedbacks in a history. -/
+def compatibleWithHistory {p c : Nat} (h : History p c) (s : Code p c) : Prop :=
+  ∀ e ∈ h, feedback e.1 s = e.2
+
+/-- Monotonicity of a sum over a list under a pointwise bound. -/
+theorem sumMap_le_of_pointwise {β : Type} (f g : β → Nat) (bs : List β)
+    (hle : ∀ b ∈ bs, f b ≤ g b) :
+    sumMap f bs ≤ sumMap g bs := by
+  induction bs with
+  | nil => simp [sumMap]
+  | cons b bs ih =>
+    simp only [sumMap]
+    have hb : f b ≤ g b := hle b (List.Mem.head _)
+    have htail : sumMap f bs ≤ sumMap g bs :=
+      ih (fun x hx => hle x (List.Mem.tail _ hx))
+    omega
+
+/--
+History-indexed capacity soundness. `responses h g` may be a tighter, history-sensitive
+list of feedbacks than the global score universe. If it contains every non-winning feedback
+that can arise from a candidate consistent with `h`, and `cap` satisfies the one-step
+recurrence for every guess, then any duplicate-free solvable candidate set is bounded by `cap`.
+
+This separates the mathematical soundness argument from the finite capacity table/checker
+that will be used to replay a concrete lower-bound certificate.
+-/
+theorem contextualSolvableSet_length_le
+    {p c : Nat}
+    {responses : History p c → Code p c → List Score}
+    {cap : History p c → Nat → Nat}
+    {h : History p c} {C : List (Code p c)} {d : Nat}
+    (hcomplete : ∀ h₀ g s, compatibleWithHistory h₀ s → s ≠ g →
+      feedback g s ∈ responses h₀ g)
+    (hcap : ∀ h d g,
+      1 + sumMap (fun sc => cap (h ++ [(g, sc)]) d) (responses h g) ≤ cap h (d + 1))
+    (hconsistent : ∀ s ∈ C, compatibleWithHistory h s)
+    (hpd : PairwiseDistinct C)
+    (hsol : ContextualSolvableSet h C d) :
+    C.length ≤ cap h d := by
+  induction d generalizing h C with
+  | zero =>
+    cases C with
+    | nil => simp
+    | cons s _ =>
+      obtain ⟨σ, hσ⟩ := hsol
+      exact False.elim (hσ s (List.Mem.head _))
+  | succ m ih =>
+    obtain ⟨σ, hσ⟩ := hsol
+    let g := σ h
+    let C' := filterTrue (fun s => decide (s ≠ g)) C
+    have hC_le : C.length ≤ 1 + C'.length := length_le_one_plus_neq g C hpd
+    have hmem_scores : ∀ s ∈ C', feedback g s ∈ responses h g := by
+      intro s hs
+      have hmem := mem_filterTrue.mp hs
+      have hne : s ≠ g := by
+        have h := hmem.2
+        simpa using h
+      exact hcomplete h g s (hconsistent s hmem.1) hne
+    have hpig := length_le_sumMap_buckets (feedback g) C' (responses h g) hmem_scores
+    have hbucket_bound : ∀ sc ∈ responses h g,
+        countMatching (fun s => decide (feedback g s = sc)) C' ≤
+          cap (h ++ [(g, sc)]) m := by
+      intro sc _
+      have heq_len : countMatching (fun s => decide (feedback g s = sc)) C' =
+          (filterBucket C g sc).length := by
+        calc
+          countMatching (fun s => decide (feedback g s = sc)) C' =
+              (filterTrue (fun s => decide (feedback g s = sc)) C').length :=
+            (length_filterTrue _ _).symm
+          _ = (filterBucket C g sc).length := by
+            apply congrArg List.length
+            dsimp only [C', filterBucket]
+            exact filterTrue_comp _ _ _
+      rw [heq_len]
+      have hpd_b : PairwiseDistinct (filterBucket C g sc) := distinct_filterTrue _ hpd
+      have hconsistent_b : ∀ s ∈ filterBucket C g sc,
+          compatibleWithHistory (h ++ [(g, sc)]) s := by
+        intro s hs
+        have hmem := mem_filterTrue.mp hs
+        have hcond := hmem.2
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+        intro e he
+        simp only [List.mem_append, List.mem_singleton] at he
+        rcases he with he | he
+        · exact hconsistent s hmem.1 e he
+        · rcases he with rfl
+          exact hcond.2
+      have hsol_b : ContextualSolvableSet (h ++ [(g, sc)]) (filterBucket C g sc) m := by
+        refine ⟨σ, ?_⟩
+        intro s hs
+        have hmem := mem_filterTrue.mp hs
+        have hcond := hmem.2
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+        have hstep := hσ s hmem.1
+        simp only [solvesFrom] at hstep
+        change g = s ∨ solvesFrom σ s (h ++ [(g, feedback g s)]) m at hstep
+        rcases hstep with heq | hrest
+        · exact False.elim (hcond.1 heq.symm)
+        · rw [hcond.2] at hrest
+          exact hrest
+      exact ih hconsistent_b hpd_b hsol_b
+    have hsum := sumMap_le_of_pointwise
+      (fun sc => countMatching (fun s => decide (feedback g s = sc)) C')
+      (fun sc => cap (h ++ [(g, sc)]) m) (responses h g) hbucket_bound
+    calc
+      C.length ≤ 1 + C'.length := hC_le
+      _ ≤ 1 + sumMap (fun sc => countMatching
+          (fun s => decide (feedback g s = sc)) C') (responses h g) :=
+        Nat.add_le_add_left hpig 1
+      _ ≤ 1 + sumMap (fun sc => cap (h ++ [(g, sc)]) m) (responses h g) :=
+        Nat.add_le_add_left hsum 1
+      _ ≤ cap h (m + 1) := hcap h m g
+
 /-! ### 2. Lower-Bound Certificate Data Types and Executable Checker -/
 
 /-- Justification for why a single representative guess `g` fails at node `(C, m + 1)`. -/
@@ -446,6 +566,124 @@ theorem anyBool_eq_true_iff {α : Type} {pred : α → Bool} {xs : List α} :
       cases hz with
       | inl heq => subst heq; exact Or.inl hpz
       | inr hm => exact Or.inr ⟨z, hm, hpz⟩
+
+/-- Executable compatibility test for a secret against a finite history. -/
+def historyCompatibleB {p c : Nat} (h : History p c) (s : Code p c) : Bool :=
+  match h with
+  | [] => true
+  | (g, sc) :: rest => decide (feedback g s = sc) && historyCompatibleB rest s
+
+theorem historyCompatibleB_eq_true {p c : Nat} {h : History p c} {s : Code p c}
+    (hcompat : compatibleWithHistory h s) : historyCompatibleB h s = true := by
+  induction h with
+  | nil => rfl
+  | cons entry rest ih =>
+    cases entry with
+    | mk g sc =>
+      have hhead : feedback g s = sc := hcompat (g, sc) (List.Mem.head _)
+      have hrest : compatibleWithHistory rest s := by
+        intro e he
+        exact hcompat e (List.Mem.tail _ he)
+      simp [historyCompatibleB, hhead, ih hrest]
+
+/-- The executable history test is equivalent to propositional compatibility. -/
+theorem historyCompatibleB_eq_true_iff {p c : Nat} {h : History p c} {s : Code p c} :
+    historyCompatibleB h s = true ↔ compatibleWithHistory h s := by
+  induction h with
+  | nil => simp [historyCompatibleB, compatibleWithHistory]
+  | cons entry rest ih =>
+    cases entry with
+    | mk g sc =>
+      simp only [historyCompatibleB, Bool.and_eq_true, decide_eq_true_eq,
+        compatibleWithHistory, List.mem_cons]
+      constructor
+      · intro ⟨hhead, hrest⟩ e he
+        rcases he with he | he
+        · cases he
+          exact hhead
+        · exact ih.mp hrest e he
+      · intro hcompat
+        constructor
+        · exact hcompat (g, sc) (Or.inl rfl)
+        · apply ih.mpr
+          intro e he
+          exact hcompat e (Or.inr he)
+
+/-- Per-secret executable test for a consistent, non-winning feedback witness. -/
+def contextualResponseWitnessB {p c : Nat} (h : History p c) (g s : Code p c)
+    (sc : Score) : Bool :=
+  historyCompatibleB h s && decide (s ≠ g) && decide (feedback g s = sc)
+
+theorem contextualResponseWitnessB_eq_true_iff {p c : Nat} {h : History p c}
+    {g s : Code p c} {sc : Score} :
+    contextualResponseWitnessB h g s sc = true ↔
+      compatibleWithHistory h s ∧ s ≠ g ∧ feedback g s = sc := by
+  simp only [contextualResponseWitnessB, Bool.and_eq_true, decide_eq_true_eq,
+    historyCompatibleB_eq_true_iff]
+  constructor
+  · rintro ⟨⟨hcompat, hne⟩, hfb⟩
+    exact ⟨hcompat, hne, hfb⟩
+  · rintro ⟨hcompat, hne, hfb⟩
+    exact ⟨⟨hcompat, hne⟩, hfb⟩
+
+/-- True exactly when some fully enumerated secret is consistent with `h`, differs from `g`,
+and produces score `sc` for guess `g`. -/
+def contextualResponsePossibleB {p c : Nat} (h : History p c) (g : Code p c)
+    (sc : Score) : Bool :=
+  anyBool (fun s => contextualResponseWitnessB h g s sc) (allCodes p c)
+
+theorem contextualResponsePossibleB_eq_true_iff {p c : Nat} {h : History p c}
+    {g : Code p c} {sc : Score} :
+    contextualResponsePossibleB h g sc = true ↔
+      ∃ s ∈ allCodes p c, compatibleWithHistory h s ∧ s ≠ g ∧ feedback g s = sc := by
+  rw [contextualResponsePossibleB, anyBool_eq_true_iff]
+  constructor
+  · rintro ⟨s, hs, htest⟩
+    exact ⟨s, hs, contextualResponseWitnessB_eq_true_iff.mp htest⟩
+  · rintro ⟨s, hs, hcompat, hne, hfb⟩
+    exact ⟨s, hs, contextualResponseWitnessB_eq_true_iff.mpr ⟨hcompat, hne, hfb⟩⟩
+
+/-- Non-winning score list filtered by the exact history-compatible response test. -/
+def contextualResponseScores {p c : Nat} (h : History p c) (g : Code p c) : List Score :=
+  filterTrue (contextualResponsePossibleB h g) (validNonWinScores p c)
+
+theorem mem_contextualResponseScores_iff {p c : Nat} {h : History p c}
+    {g : Code p c} {sc : Score} :
+    sc ∈ contextualResponseScores h g ↔
+      sc ∈ validNonWinScores p c ∧
+        ∃ s ∈ allCodes p c, compatibleWithHistory h s ∧ s ≠ g ∧ feedback g s = sc := by
+  constructor
+  · intro hmem
+    have hm := mem_filterTrue.mp hmem
+    exact ⟨hm.1, contextualResponsePossibleB_eq_true_iff.mp hm.2⟩
+  · rintro ⟨hvalid, hwitness⟩
+    exact mem_filterTrue.mpr ⟨hvalid, contextualResponsePossibleB_eq_true_iff.mpr hwitness⟩
+
+theorem contextualResponseScores_complete {p c : Nat} {h : History p c}
+    {g s : Code p c} (hcompat : compatibleWithHistory h s) (hne : s ≠ g) :
+    feedback g s ∈ contextualResponseScores h g := by
+  have hvalid := feedback_mem_validNonWinScores hne
+  have hpossible : contextualResponsePossibleB h g (feedback g s) = true := by
+    apply contextualResponsePossibleB_eq_true_iff.mpr
+    exact ⟨s, mem_allCodes s, hcompat, hne, rfl⟩
+  unfold contextualResponseScores
+  exact mem_filterTrue.mpr ⟨hvalid, hpossible⟩
+
+/-- Capacity soundness specialized to the executable history-compatible response oracle. -/
+theorem contextualSolvableSet_length_le_of_contextualResponseScores
+    {p c : Nat} {cap : History p c → Nat → Nat}
+    {h : History p c} {C : List (Code p c)} {d : Nat}
+    (hcap : ∀ h₀ d₀ g,
+      1 + sumMap (fun sc => cap (h₀ ++ [(g, sc)]) d₀)
+        (contextualResponseScores h₀ g) ≤ cap h₀ (d₀ + 1))
+    (hconsistent : ∀ s ∈ C, compatibleWithHistory h s)
+    (hpd : PairwiseDistinct C)
+    (hsol : ContextualSolvableSet h C d) :
+    C.length ≤ cap h d := by
+  exact contextualSolvableSet_length_le
+    (responses := contextualResponseScores) (cap := cap)
+    (fun _h₀ _g _s hcompat hne => contextualResponseScores_complete hcompat hne)
+    hcap hconsistent hpd hsol
 
 theorem getElem?_mem {α : Type} {xs : List α} {i : Nat} {x : α}
     (h : xs[i]? = some x) : x ∈ xs := by
