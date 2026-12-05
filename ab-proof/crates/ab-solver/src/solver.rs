@@ -3,8 +3,9 @@ use crate::stats::SearchStats;
 use ab_core::{canonicalize_candidate_set, CapacityTable, Game, Perm, Stabilizer};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
+use std::time::{Duration, Instant};
 
 const MAX_TT_ENTRIES: usize = 500_000;
 const CANON_SIZE_LIMIT: usize = 128;
@@ -30,9 +31,23 @@ pub struct SolverConfig {
     pub num_threads: usize,
     /// Leaf depth for refutation certificates (`2` = expand down to BASE2; `3` = allow BASE3 leaves).
     pub refute_leaf_depth: usize,
-    /// Optional branching cap for constructive upper-bound search at depth >= 4 (0 = unlimited exact).
+    /// Optional branching cap for constructive upper-bound search at depth >= 3 (0 = unlimited exact).
     /// NEVER applied to lower-bound impossibility proofs.
     pub upper_beam: usize,
+    /// Optional depth-specific beam overrides (Some(0) = unlimited exact at that depth; None = fallback to upper_beam).
+    pub beam_d5: Option<usize>,
+    pub beam_d4: Option<usize>,
+    pub beam_d3: Option<usize>,
+    /// Ordering heuristic for upper-bound search (`0` = minimax, `1` = cap-ratio, `2` = entropy/sum_sq, `3` = hybrid, `4` = worst-w, `5` = mix, `6` = cubic).
+    pub upper_score_mode: u8,
+    /// Parallelism mode inside `solve_upper_r1` (`0` = parallel over g2 orbits, `1` = parallel over r2 buckets, `2` = parallel over depth-5 sub-nodes).
+    pub par_mode: u8,
+    /// Optional limit on top g2 orbits tested in `solve_upper_r1` (0 = all surviving).
+    pub max_g2: usize,
+    /// Optional specific g2 guess ID to test in `solve_upper_r1`.
+    pub only_g2: Option<u32>,
+    /// Optional wall-clock timeout in seconds for upper-bound search.
+    pub timeout_secs: Option<f64>,
     pub verbose: bool,
 }
 
@@ -44,6 +59,14 @@ impl Default for SolverConfig {
                 .unwrap_or(4),
             refute_leaf_depth: 3,
             upper_beam: 0,
+            beam_d5: None,
+            beam_d4: None,
+            beam_d3: None,
+            upper_score_mode: 0,
+            par_mode: 0,
+            max_g2: 0,
+            only_g2: None,
+            timeout_secs: None,
             verbose: true,
         }
     }
@@ -54,20 +77,219 @@ pub struct ExactSolver<'a> {
     pub cap: &'a CapacityTable,
     pub cfg: SolverConfig,
     pub stats: SearchStats,
+    /// Sound bucket-level 5-move capacity upper bound `cap_5(C(g0, r))` for upper-bound pruning/scoring.
+    cap5_bucket_ub: Vec<usize>,
     upper_tt: RwLock<HashMap<Vec<u32>, UpperTtEntry>>,
     lower_tt: RwLock<HashMap<Vec<u32>, LowerTtEntry>>,
 }
 
 impl<'a> ExactSolver<'a> {
     pub fn new(game: &'a Game, cap: &'a CapacityTable, cfg: SolverConfig) -> Self {
+        let cap5_bucket_ub = compute_cap5_bucket_ub(game, cap);
         Self {
             game,
             cap,
             cfg,
             stats: SearchStats::default(),
+            cap5_bucket_ub,
             upper_tt: RwLock::new(HashMap::new()),
             lower_tt: RwLock::new(HashMap::new()),
         }
+    }
+
+    #[inline]
+    fn upper_bucket_ub(&self, child_depth: usize, hist_fbs: &[usize], new_fb: usize) -> usize {
+        if child_depth == 5 {
+            let mut ub = self.cap.cap5_global_ub.min(self.cap5_bucket_ub[new_fb]);
+            for &r in hist_fbs {
+                ub = ub.min(self.cap5_bucket_ub[r]);
+            }
+            ub
+        } else {
+            self.cap.bucket_upper_bound(child_depth, hist_fbs, new_fb)
+        }
+    }
+
+    #[inline]
+    fn upper_state_ub(&self, depth: usize, hist_fbs: &[usize]) -> usize {
+        if depth == 5 {
+            let mut ub = self.cap.cap5_global_ub;
+            for &r in hist_fbs {
+                ub = ub.min(self.cap5_bucket_ub[r]);
+            }
+            ub
+        } else {
+            self.cap.upper_bound(depth, hist_fbs)
+        }
+    }
+
+    #[inline]
+    fn beam_limit_for_depth(&self, depth: usize) -> usize {
+        match depth {
+            5 => self.cfg.beam_d5.unwrap_or(self.cfg.upper_beam),
+            4 => self.cfg.beam_d4.unwrap_or(self.cfg.upper_beam),
+            3 => self.cfg.beam_d3.unwrap_or(if self.cfg.upper_beam > 0 {
+                self.cfg.upper_beam * 4
+            } else {
+                0
+            }),
+            _ => 0,
+        }
+    }
+
+    #[inline]
+    fn is_exact_below(&self, depth: usize) -> bool {
+        match depth {
+            0..=2 => true,
+            3 => true, // depth 2 is always exact
+            4 => self.beam_limit_for_depth(3) == 0,
+            5 => self.beam_limit_for_depth(3) == 0 && self.beam_limit_for_depth(4) == 0,
+            _ => {
+                self.beam_limit_for_depth(3) == 0
+                    && self.beam_limit_for_depth(4) == 0
+                    && self.beam_limit_for_depth(5) == 0
+            }
+        }
+    }
+
+    #[inline]
+    fn check_deadline(&self, deadline: Option<Instant>, abort: &AtomicBool) -> bool {
+        if abort.load(Ordering::Relaxed) {
+            return true;
+        }
+        if let Some(dl) = deadline {
+            if Instant::now() >= dl {
+                abort.store(true, Ordering::Relaxed);
+                return true;
+            }
+        }
+        false
+    }
+
+    #[inline]
+    fn score_guess(
+        &self,
+        depth: usize,
+        max_nt: u32,
+        counts: &[u32],
+        child_ubs: &[u32],
+        g: u32,
+    ) -> (u64, u32, u64, u64, u32) {
+        let m = self.game.num_nonterm_fb;
+        let term = self.game.terminal_fb_idx;
+        let mut sum_sq = 0u64;
+        let mut sum_cube = 0u64;
+        let mut max_ratio_ppm = 0u64;
+        let mut max_w = 0u64;
+        let mut sum_w = 0u64;
+        for r in 0..m {
+            let c = counts[r] as u64;
+            if c > 0 {
+                let c2 = c.saturating_mul(c);
+                sum_sq = sum_sq.saturating_add(c2);
+                sum_cube = sum_cube.saturating_add(c2.saturating_mul(c));
+                let ub = (child_ubs[r] as u64).max(1);
+                let ratio = (c * 1_000_000) / ub;
+                if ratio > max_ratio_ppm {
+                    max_ratio_ppm = ratio;
+                }
+                let w = (c2 * 1024) / ub;
+                if w > max_w {
+                    max_w = w;
+                }
+                sum_w += w;
+            }
+        }
+        let not_in_cands = if counts[term] > 0 { 0u64 } else { 1u64 };
+        // At depth == 3, modes 5 (mix) and 6 (cubic) and 3 (hybrid) always prioritize minimax
+        // because any single bucket > ~14 kills 2-solvability.
+        if depth == 3 && self.cfg.upper_score_mode >= 3 {
+            return (max_nt as u64, max_nt, sum_sq, not_in_cands, g);
+        }
+        let (primary, aux1, aux2) = match self.cfg.upper_score_mode {
+            1 => (max_ratio_ppm, sum_sq, not_in_cands),
+            2 => (sum_sq, sum_w, not_in_cands),
+            3 => (max_w + sum_w / 4, sum_w, not_in_cands),
+            4 => (max_w, sum_w, not_in_cands),
+            5 => (sum_cube, sum_sq, max_w + sum_w / 4), // mix: carries all 4 metrics!
+            6 => (sum_cube, sum_sq, not_in_cands),
+            _ => (max_nt as u64, sum_sq, not_in_cands),
+        };
+        (primary, max_nt, aux1, aux2, g)
+    }
+
+    /// Sort & select top guesses (up to `lim`, 0 = all).
+    /// For `upper_score_mode == 5` (`mix`) at `depth >= 4`, builds a deduplicated interleaved
+    /// beam combining top guesses from: cubic, entropy (sum_sq), minimax (max_nt), and hybrid (cap-w).
+    fn select_beam_guesses(
+        &self,
+        scored: &mut Vec<(u64, u32, u64, u64, u32)>,
+        depth: usize,
+        lim: usize,
+    ) -> bool {
+        if self.cfg.upper_score_mode == 5 && depth >= 4 && lim > 0 && scored.len() > lim {
+            let mut by_cubic = scored.clone();
+            by_cubic.sort_unstable_by_key(|x| (x.0, x.1, x.4));
+            let mut by_ent = scored.clone();
+            by_ent.sort_unstable_by_key(|x| (x.2, x.1, x.4));
+            let mut by_mm = scored.clone();
+            by_mm.sort_unstable_by_key(|x| (x.1, x.2, x.4));
+            let mut by_hyb = scored.clone();
+            by_hyb.sort_unstable_by_key(|x| (x.3, x.1, x.4));
+
+            let mut out = Vec::with_capacity(lim);
+            let mut idx = [0usize; 4];
+            let lists = [&by_cubic, &by_ent, &by_mm, &by_hyb];
+            let mut turn = 0usize;
+            let mut stalled = 0usize;
+            while out.len() < lim && stalled < 4 {
+                let lst = lists[turn];
+                let mut added = false;
+                while idx[turn] < lst.len() {
+                    let cand = lst[idx[turn]];
+                    idx[turn] += 1;
+                    if !out.iter().any(|x: &(u64, u32, u64, u64, u32)| x.4 == cand.4) {
+                        out.push(cand);
+                        added = true;
+                        break;
+                    }
+                }
+                if added {
+                    stalled = 0;
+                } else {
+                    stalled += 1;
+                }
+                turn = (turn + 1) & 3;
+            }
+            *scored = out;
+            return true;
+        }
+        scored.sort_unstable();
+        if lim > 0 && scored.len() > lim {
+            scored.truncate(lim);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Construct a depth-3 StrategyNode when every non-terminal bucket has size <= 2.
+    fn build_depth3_from_le2_buckets(&self, g: u32, cands: &[u32]) -> StrategyNode {
+        let term = self.game.terminal_fb_idx;
+        let buckets = self.game.partition_buckets(g, cands);
+        let mut children = Vec::new();
+        for (fb_idx, b) in buckets.into_iter().enumerate() {
+            if fb_idx == term || b.is_empty() {
+                continue;
+            }
+            if b.len() == 1 {
+                children.push((fb_idx, StrategyNode::leaf(b[0])));
+            } else {
+                debug_assert_eq!(b.len(), 2);
+                children.push((fb_idx, self.build_depth2_strategy(b[0], &b)));
+            }
+        }
+        StrategyNode { guess: g, children }
     }
 
     // =========================================================================
@@ -511,6 +733,12 @@ impl<'a> ExactSolver<'a> {
             }
         }
 
+        let deadline = self
+            .cfg
+            .timeout_secs
+            .map(|secs| Instant::now() + Duration::from_secs_f64(secs));
+        let stab0 = Stabilizer::from_history(self.game, &[0]);
+
         let abort = AtomicBool::new(false);
         let next_idx = AtomicUsize::new(0);
         let num_tasks = tasks.len();
@@ -524,8 +752,9 @@ impl<'a> ExactSolver<'a> {
                 let results_ref = &results;
                 let abort_ref = &abort;
                 let next_ref = &next_idx;
+                let stab0_ref = &stab0;
                 s.spawn(move || loop {
-                    if abort_ref.load(Ordering::Relaxed) {
+                    if self.check_deadline(deadline, abort_ref) {
                         break;
                     }
                     let idx = next_ref.fetch_add(1, Ordering::Relaxed);
@@ -535,7 +764,15 @@ impl<'a> ExactSolver<'a> {
                     let (fb, ref cands) = tasks_ref[idx];
                     let hist_g = vec![0u32];
                     let hist_fb = vec![fb];
-                    match self.solve_upper_node(cands, &hist_g, &hist_fb, depth - 1, abort_ref) {
+                    match self.solve_upper_node(
+                        cands,
+                        &hist_g,
+                        &hist_fb,
+                        stab0_ref,
+                        depth - 1,
+                        abort_ref,
+                        deadline,
+                    ) {
                         Some(node) => {
                             if self.cfg.verbose {
                                 eprintln!(
@@ -577,15 +814,707 @@ impl<'a> ExactSolver<'a> {
         Some(StrategyNode { guess: 0, children })
     }
 
+    /// Solve ONLY the single root branch `C(g0=0, r1_fb_idx)` at remaining depth `depth - 1`.
+    /// Parallelizes across `g2` orbits (`par_mode == 0`) or across `r2` buckets (`par_mode == 1`).
+    pub fn solve_upper_r1(&self, depth: usize, r1_fb_idx: usize) -> Option<StrategyNode> {
+        let rem = depth.checked_sub(1)?;
+        let n = self.game.num_codes;
+        let all_ids: Vec<u32> = (0..n as u32).collect();
+        let cands = self.game.filter_candidates(0, r1_fb_idx, &all_ids);
+        let s1_len = cands.len();
+
+        if s1_len == 0 || rem == 0 {
+            return None;
+        }
+        if s1_len == 1 {
+            return Some(StrategyNode::leaf(cands[0]));
+        }
+        if rem == 1 {
+            return None;
+        }
+        if s1_len > self.upper_state_ub(rem, &[r1_fb_idx]) {
+            self.stats.pruned_cap_bound.fetch_add(1, Ordering::Relaxed);
+            return None;
+        }
+
+        let stab0 = Stabilizer::from_history(self.game, &[0]);
+        let deadline = self
+            .cfg
+            .timeout_secs
+            .map(|secs| Instant::now() + Duration::from_secs_f64(secs));
+
+        if rem == 2 {
+            let g = self.find_2_solving_guess_with_stab(&cands, &stab0, &[r1_fb_idx])?;
+            return Some(self.build_depth2_strategy(g, &cands));
+        }
+        if (rem < 5 || self.cfg.num_threads <= 1)
+            && self.cfg.only_g2.is_none()
+            && self.cfg.max_g2 == 0
+        {
+            let abort = AtomicBool::new(false);
+            return self.solve_upper_node(
+                &cands,
+                &[0u32],
+                &[r1_fb_idx],
+                &stab0,
+                rem,
+                &abort,
+                deadline,
+            );
+        }
+
+        let m = self.game.num_nonterm_fb;
+        let term = self.game.terminal_fb_idx;
+        let mut child_ubs = vec![0u32; self.game.feedbacks.len()];
+        for r in 0..m {
+            child_ubs[r] = self.upper_bucket_ub(rem - 1, &[r1_fb_idx], r) as u32;
+        }
+
+        let reps: Vec<u32> = if let Some(g2) = self.cfg.only_g2 {
+            vec![g2]
+        } else {
+            let r = stab0.orbit_reps(self.game);
+            self.stats.add_sym(self.game.num_codes, r.len());
+            r
+        };
+
+        let mut scored: Vec<(u64, u32, u64, u64, u32)> = Vec::new();
+        let mut counts = vec![0u32; self.game.feedbacks.len()];
+        for g2 in reps {
+            let max_nt = match self.partition_counts_bounded(g2, &cands, &child_ubs, &mut counts) {
+                Some(mx) => mx,
+                None => {
+                    self.stats.pruned_bucket_cap.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+            };
+            if counts[term] == 0 && max_nt as usize == s1_len {
+                self.stats.pruned_dominated.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
+            if max_nt <= 1 {
+                return Some(self.build_depth2_strategy(g2, &cands));
+            }
+            if rem >= 3 && max_nt <= 2 {
+                return Some(self.build_depth3_from_le2_buckets(g2, &cands));
+            }
+            scored.push(self.score_guess(rem, max_nt, &counts, &child_ubs, g2));
+        }
+
+        self.select_beam_guesses(&mut scored, rem, self.cfg.max_g2);
+
+        let effective_par = if self.cfg.par_mode == 2 {
+            2
+        } else if self.cfg.par_mode == 1 || self.cfg.only_g2.is_some() {
+            1
+        } else {
+            0
+        };
+        if self.cfg.verbose {
+            eprintln!(
+                "  [only-r1 {} d={} rem={}] |S1|={}, surviving g2 orbits={}, par_mode={}, threads={}",
+                self.game.feedbacks[r1_fb_idx],
+                depth,
+                rem,
+                s1_len,
+                scored.len(),
+                match effective_par {
+                    2 => "d5",
+                    1 => "r2",
+                    _ => "g2",
+                },
+                self.cfg.num_threads
+            );
+        }
+
+        if effective_par == 2 {
+            // Try each g2 in score order; process r2 buckets fail-first, parallelizing g3 inside depth-5 across all threads!
+            let global_timeout = AtomicBool::new(false);
+            for (rank, &(score, max_nt, _, _, g2)) in scored.iter().enumerate() {
+                if self.check_deadline(deadline, &global_timeout) {
+                    if self.cfg.verbose {
+                        eprintln!("  [only-r1 {}] TIMEOUT reached", self.game.feedbacks[r1_fb_idx]);
+                    }
+                    return None;
+                }
+                let t_g2 = Instant::now();
+                let buckets = self.game.partition_buckets(g2, &cands);
+                let mut tasks: Vec<(u64, usize, usize)> = (0..m)
+                    .filter(|&r2| !buckets[r2].is_empty())
+                    .map(|r2| {
+                        let sz = buckets[r2].len() as u64;
+                        let ub = (child_ubs[r2] as u64).max(1);
+                        let w = (sz * sz * 1024) / ub;
+                        (w, buckets[r2].len(), r2)
+                    })
+                    .collect();
+                tasks.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+                let child_stab = stab0.refine(self.game, g2);
+                if self.cfg.verbose {
+                    eprintln!(
+                        "  [g2 #{}/{}] {} (worst={}, score={}, {} r2-buckets)...",
+                        rank + 1,
+                        scored.len(),
+                        self.game.format_code(g2),
+                        max_nt,
+                        score,
+                        tasks.len()
+                    );
+                }
+
+                let mut children = Vec::with_capacity(tasks.len());
+                let mut all_ok = true;
+                for &(_, sz2, r2) in &tasks {
+                    if self.check_deadline(deadline, &global_timeout) {
+                        all_ok = false;
+                        break;
+                    }
+                    if sz2 == 1 {
+                        children.push((r2, StrategyNode::leaf(buckets[r2][0])));
+                        continue;
+                    }
+                    let t_r2 = Instant::now();
+                    let hist_g = [0u32, g2];
+                    let hist_fb = [r1_fb_idx, r2];
+                    let res = if rem - 1 == 5 && sz2 >= 200 {
+                        self.solve_upper_d5_parallel(
+                            &buckets[r2],
+                            &hist_g,
+                            &hist_fb,
+                            &child_stab,
+                            deadline,
+                        )
+                    } else {
+                        let local_abort = AtomicBool::new(false);
+                        self.solve_upper_node(
+                            &buckets[r2],
+                            &hist_g,
+                            &hist_fb,
+                            &child_stab,
+                            rem - 1,
+                            &local_abort,
+                            deadline,
+                        )
+                    };
+                    match res {
+                        Some(node) => {
+                            if self.cfg.verbose && sz2 >= 400 {
+                                eprintln!(
+                                    "    [g2={}] solved r2={} (|S2|={}) via g3={} in {:.2}s",
+                                    self.game.format_code(g2),
+                                    self.game.feedbacks[r2],
+                                    sz2,
+                                    self.game.format_code(node.guess),
+                                    t_r2.elapsed().as_secs_f64()
+                                );
+                            }
+                            children.push((r2, node));
+                        }
+                        None => {
+                            if self.cfg.verbose {
+                                eprintln!(
+                                    "    [g2={}] FAILED r2={} (|S2|={}) in {:.2}s",
+                                    self.game.format_code(g2),
+                                    self.game.feedbacks[r2],
+                                    sz2,
+                                    t_r2.elapsed().as_secs_f64()
+                                );
+                            }
+                            all_ok = false;
+                            break;
+                        }
+                    }
+                }
+                if all_ok {
+                    children.sort_by_key(|(fb, _)| *fb);
+                    if self.cfg.verbose {
+                        eprintln!(
+                            "  [only-r1 {}] SOLVED via g2={} in {:.2}s!",
+                            self.game.feedbacks[r1_fb_idx],
+                            self.game.format_code(g2),
+                            t_g2.elapsed().as_secs_f64()
+                        );
+                    }
+                    return Some(StrategyNode {
+                        guess: g2,
+                        children,
+                    });
+                }
+            }
+            None
+        } else if effective_par == 1 {
+            // Try each g2 in score order; parallelize its r2 buckets across all threads!
+            let global_timeout = AtomicBool::new(false);
+            for (rank, &(score, max_nt, _, _, g2)) in scored.iter().enumerate() {
+                if self.check_deadline(deadline, &global_timeout) {
+                    if self.cfg.verbose {
+                        eprintln!("  [only-r1 {}] TIMEOUT reached", self.game.feedbacks[r1_fb_idx]);
+                    }
+                    return None;
+                }
+                let t_g2 = Instant::now();
+                let buckets = self.game.partition_buckets(g2, &cands);
+                let mut tasks: Vec<(u64, usize, usize)> = (0..m)
+                    .filter(|&r2| !buckets[r2].is_empty())
+                    .map(|r2| {
+                        let sz = buckets[r2].len() as u64;
+                        let ub = (child_ubs[r2] as u64).max(1);
+                        let w = (sz * sz * 1024) / ub;
+                        (w, buckets[r2].len(), r2)
+                    })
+                    .collect();
+                tasks.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+                let child_stab = stab0.refine(self.game, g2);
+                let num_tasks = tasks.len();
+                let g2_abort = AtomicBool::new(false);
+                let next_idx = AtomicUsize::new(0);
+                let results: Vec<RwLock<Option<StrategyNode>>> =
+                    (0..num_tasks).map(|_| RwLock::new(None)).collect();
+                let num_threads = self.cfg.num_threads.max(1).min(num_tasks.max(1));
+
+                if self.cfg.verbose {
+                    eprintln!(
+                        "  [g2 #{}/{}] {} (worst={}, score={}, {} r2-buckets)...",
+                        rank + 1,
+                        scored.len(),
+                        self.game.format_code(g2),
+                        max_nt,
+                        score,
+                        num_tasks
+                    );
+                }
+
+                thread::scope(|s| {
+                    for _ in 0..num_threads {
+                        let tasks_ref = &tasks;
+                        let buckets_ref = &buckets;
+                        let results_ref = &results;
+                        let abort_ref = &g2_abort;
+                        let next_ref = &next_idx;
+                        let cstab_ref = &child_stab;
+                        s.spawn(move || loop {
+                            if self.check_deadline(deadline, abort_ref) {
+                                break;
+                            }
+                            let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                            if idx >= num_tasks {
+                                break;
+                            }
+                            let (_, sz2, r2) = tasks_ref[idx];
+                            if sz2 == 1 {
+                                *results_ref[idx].write().unwrap() =
+                                    Some(StrategyNode::leaf(buckets_ref[r2][0]));
+                                continue;
+                            }
+                            let t_r2 = Instant::now();
+                            let hist_g = [0u32, g2];
+                            let hist_fb = [r1_fb_idx, r2];
+                            match self.solve_upper_node(
+                                &buckets_ref[r2],
+                                &hist_g,
+                                &hist_fb,
+                                cstab_ref,
+                                rem - 1,
+                                abort_ref,
+                                deadline,
+                            ) {
+                                Some(node) => {
+                                    if self.cfg.verbose && sz2 >= 500 {
+                                        eprintln!(
+                                            "    [g2={}] solved r2={} (|S2|={}) in {:.2}s",
+                                            self.game.format_code(g2),
+                                            self.game.feedbacks[r2],
+                                            sz2,
+                                            t_r2.elapsed().as_secs_f64()
+                                        );
+                                    }
+                                    *results_ref[idx].write().unwrap() = Some(node);
+                                }
+                                None => {
+                                    if self.cfg.verbose && !abort_ref.load(Ordering::Relaxed) {
+                                        eprintln!(
+                                            "    [g2={}] FAILED r2={} (|S2|={}) in {:.2}s",
+                                            self.game.format_code(g2),
+                                            self.game.feedbacks[r2],
+                                            sz2,
+                                            t_r2.elapsed().as_secs_f64()
+                                        );
+                                    }
+                                    abort_ref.store(true, Ordering::Relaxed);
+                                    break;
+                                }
+                            }
+                        });
+                    }
+                });
+
+                if !g2_abort.load(Ordering::Relaxed) {
+                    let mut children = Vec::with_capacity(num_tasks);
+                    let mut complete = true;
+                    for (idx, &(_, _, r2)) in tasks.iter().enumerate() {
+                        if let Some(node) = results[idx].write().unwrap().take() {
+                            children.push((r2, node));
+                        } else {
+                            complete = false;
+                            break;
+                        }
+                    }
+                    if complete {
+                        children.sort_by_key(|(fb, _)| *fb);
+                        if self.cfg.verbose {
+                            eprintln!(
+                                "  [only-r1 {}] SOLVED via g2={} in {:.2}s!",
+                                self.game.feedbacks[r1_fb_idx],
+                                self.game.format_code(g2),
+                                t_g2.elapsed().as_secs_f64()
+                            );
+                        }
+                        return Some(StrategyNode {
+                            guess: g2,
+                            children,
+                        });
+                    }
+                }
+            }
+            None
+        } else {
+            // Parallel across g2 orbits! First g2 to solve all its r2 buckets wins and cancels others!
+            let found_or_timeout = AtomicBool::new(false);
+            let next_idx = AtomicUsize::new(0);
+            let winner: Mutex<Option<StrategyNode>> = Mutex::new(None);
+            let num_g2 = scored.len();
+            let num_threads = self.cfg.num_threads.max(1).min(num_g2.max(1));
+
+            thread::scope(|s| {
+                for _ in 0..num_threads {
+                    let scored_ref = &scored;
+                    let cands_ref = &cands;
+                    let child_ubs_ref = &child_ubs;
+                    let stab0_ref = &stab0;
+                    let abort_ref = &found_or_timeout;
+                    let next_ref = &next_idx;
+                    let winner_ref = &winner;
+                    s.spawn(move || loop {
+                        if self.check_deadline(deadline, abort_ref) {
+                            break;
+                        }
+                        let rank = next_ref.fetch_add(1, Ordering::Relaxed);
+                        if rank >= num_g2 {
+                            break;
+                        }
+                        let (score, max_nt, _, _, g2) = scored_ref[rank];
+                        let t_g2 = Instant::now();
+                        let buckets = self.game.partition_buckets(g2, cands_ref);
+                        let mut order: Vec<(u64, usize, usize)> = (0..m)
+                            .filter(|&r2| !buckets[r2].is_empty())
+                            .map(|r2| {
+                                let sz = buckets[r2].len() as u64;
+                                let ub = (child_ubs_ref[r2] as u64).max(1);
+                                let w = (sz * sz * 1024) / ub;
+                                (w, buckets[r2].len(), r2)
+                            })
+                            .collect();
+                        order.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+                        let child_stab = stab0_ref.refine(self.game, g2);
+                        let hist_g = [0u32, g2];
+                        let mut hist_fb = [r1_fb_idx, 0];
+                        let mut children = Vec::with_capacity(order.len());
+                        let mut all_ok = true;
+                        let mut failed_r2 = 0usize;
+                        let mut failed_sz = 0usize;
+
+                        for (_, sz2, r2) in order {
+                            if self.check_deadline(deadline, abort_ref) {
+                                all_ok = false;
+                                break;
+                            }
+                            if sz2 == 1 {
+                                children.push((r2, StrategyNode::leaf(buckets[r2][0])));
+                                continue;
+                            }
+                            hist_fb[1] = r2;
+                            match self.solve_upper_node(
+                                &buckets[r2],
+                                &hist_g,
+                                &hist_fb,
+                                &child_stab,
+                                rem - 1,
+                                abort_ref,
+                                deadline,
+                            ) {
+                                Some(ch) => children.push((r2, ch)),
+                                None => {
+                                    all_ok = false;
+                                    failed_r2 = r2;
+                                    failed_sz = sz2;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if all_ok {
+                            children.sort_by_key(|(fb, _)| *fb);
+                            let strat = StrategyNode {
+                                guess: g2,
+                                children,
+                            };
+                            let mut guard = winner_ref.lock().unwrap();
+                            if guard.is_none() {
+                                if self.cfg.verbose {
+                                    eprintln!(
+                                        "  [only-r1 {}] SOLVED via g2 #{}/{} {} (worst={}, score={}) in {:.2}s!",
+                                        self.game.feedbacks[r1_fb_idx],
+                                        rank + 1,
+                                        num_g2,
+                                        self.game.format_code(g2),
+                                        max_nt,
+                                        score,
+                                        t_g2.elapsed().as_secs_f64()
+                                    );
+                                }
+                                *guard = Some(strat);
+                                abort_ref.store(true, Ordering::Relaxed);
+                            }
+                            break;
+                        } else if self.cfg.verbose && !abort_ref.load(Ordering::Relaxed) {
+                            eprintln!(
+                                "  [g2 #{}/{}] {} (worst={}) failed at r2={} (|S2|={}) in {:.2}s",
+                                rank + 1,
+                                num_g2,
+                                self.game.format_code(g2),
+                                max_nt,
+                                self.game.feedbacks[failed_r2],
+                                failed_sz,
+                                t_g2.elapsed().as_secs_f64()
+                            );
+                        }
+                    });
+                }
+            });
+
+            winner.into_inner().unwrap()
+        }
+    }
+
+    /// Parallel depth-5 solver: spreads the candidate `g3` beam across all threads,
+    /// returning as soon as ANY `g3` solves all of its `r3` buckets in 4 moves!
+    fn solve_upper_d5_parallel(
+        &self,
+        cands: &[u32],
+        hist_guesses: &[u32],
+        hist_fbs: &[usize],
+        stab: &Stabilizer,
+        deadline: Option<Instant>,
+    ) -> Option<StrategyNode> {
+        let depth = 5usize;
+        let n = cands.len();
+        if n == 0 {
+            return None;
+        }
+        if n == 1 {
+            return Some(StrategyNode::leaf(cands[0]));
+        }
+        if n > self.upper_state_ub(depth, hist_fbs) {
+            self.stats.pruned_cap_bound.fetch_add(1, Ordering::Relaxed);
+            return None;
+        }
+        self.stats.states_explored.fetch_add(1, Ordering::Relaxed);
+
+        let m = self.game.num_nonterm_fb;
+        let term = self.game.terminal_fb_idx;
+        let mut child_ubs = vec![0u32; self.game.feedbacks.len()];
+        for r in 0..m {
+            child_ubs[r] = self.upper_bucket_ub(depth - 1, hist_fbs, r) as u32;
+        }
+
+        let cands_packed: Vec<u64> = if self.game.use_packed {
+            cands.iter().map(|&s| self.game.packed[s as usize]).collect()
+        } else {
+            Vec::new()
+        };
+
+        let reps: Vec<u32> = if stab.is_trivial() {
+            (0..self.game.num_codes as u32).collect()
+        } else {
+            stab.orbit_reps(self.game)
+        };
+        self.stats.add_sym(self.game.num_codes, reps.len());
+
+        // Parallel scoring of g3 candidates across threads when reps is large
+        let num_threads = self.cfg.num_threads.max(1);
+        let chunk_sz = (reps.len() + num_threads - 1) / num_threads;
+        let quick_win: Mutex<Option<StrategyNode>> = Mutex::new(None);
+        let found_quick = AtomicBool::new(false);
+
+        let mut scored: Vec<(u64, u32, u64, u64, u32)> = thread::scope(|s| {
+            let mut handles = Vec::new();
+            for chunk in reps.chunks(chunk_sz.max(1)) {
+                let cands_pk_ref = &cands_packed;
+                let child_ubs_ref = &child_ubs;
+                let found_ref = &found_quick;
+                let win_ref = &quick_win;
+                handles.push(s.spawn(move || {
+                    let mut local = Vec::new();
+                    let mut counts = vec![0u32; self.game.feedbacks.len()];
+                    for (i, &g) in chunk.iter().enumerate() {
+                        if (i & 255) == 0 && self.check_deadline(deadline, found_ref) {
+                            break;
+                        }
+                        let max_nt = if self.game.use_packed {
+                            self.partition_counts_bounded_packed(g, cands_pk_ref, child_ubs_ref, &mut counts)
+                        } else {
+                            self.partition_counts_bounded(g, cands, child_ubs_ref, &mut counts)
+                        };
+                        let max_nt = match max_nt {
+                            Some(mx) => mx,
+                            None => {
+                                self.stats.pruned_bucket_cap.fetch_add(1, Ordering::Relaxed);
+                                continue;
+                            }
+                        };
+                        if counts[term] == 0 && max_nt as usize == n {
+                            self.stats.pruned_dominated.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
+                        if max_nt <= 1 {
+                            let mut guard = win_ref.lock().unwrap();
+                            if guard.is_none() {
+                                *guard = Some(self.build_depth2_strategy(g, cands));
+                                found_ref.store(true, Ordering::Relaxed);
+                            }
+                            break;
+                        }
+                        if max_nt <= 2 {
+                            let mut guard = win_ref.lock().unwrap();
+                            if guard.is_none() {
+                                *guard = Some(self.build_depth3_from_le2_buckets(g, cands));
+                                found_ref.store(true, Ordering::Relaxed);
+                            }
+                            break;
+                        }
+                        local.push(self.score_guess(depth, max_nt, &counts, child_ubs_ref, g));
+                    }
+                    local
+                }));
+            }
+            let mut all = Vec::new();
+            for h in handles {
+                all.extend(h.join().unwrap());
+            }
+            all
+        });
+
+        if let Some(w) = quick_win.into_inner().unwrap() {
+            return Some(w);
+        }
+        if found_quick.load(Ordering::Relaxed) {
+            return None;
+        }
+
+        let lim = self.beam_limit_for_depth(depth);
+        self.select_beam_guesses(&mut scored, depth, lim);
+
+        let abort = AtomicBool::new(false);
+        let next_idx = AtomicUsize::new(0);
+        let winner: Mutex<Option<StrategyNode>> = Mutex::new(None);
+        let num_g3 = scored.len();
+        let workers = self.cfg.num_threads.max(1).min(num_g3.max(1));
+
+        thread::scope(|s| {
+            for _ in 0..workers {
+                let scored_ref = &scored;
+                let child_ubs_ref = &child_ubs;
+                let abort_ref = &abort;
+                let next_ref = &next_idx;
+                let winner_ref = &winner;
+                s.spawn(move || loop {
+                    if self.check_deadline(deadline, abort_ref) {
+                        break;
+                    }
+                    let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                    if idx >= num_g3 {
+                        break;
+                    }
+                    let (_, _, _, _, g3) = scored_ref[idx];
+                    let buckets = self.game.partition_buckets(g3, cands);
+                    let mut order: Vec<(u64, usize, usize)> = (0..m)
+                        .filter(|&r| !buckets[r].is_empty())
+                        .map(|r| {
+                            let sz = buckets[r].len() as u64;
+                            let ub = (child_ubs_ref[r] as u64).max(1);
+                            let w = (sz * sz * 1024) / ub;
+                            (w, buckets[r].len(), r)
+                        })
+                        .collect();
+                    order.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+                    let mut next_g = hist_guesses.to_vec();
+                    next_g.push(g3);
+                    let mut next_fb = hist_fbs.to_vec();
+                    next_fb.push(0);
+                    let child_stab = stab.refine(self.game, g3);
+
+                    let mut children = Vec::with_capacity(order.len());
+                    let mut all_ok = true;
+                    for (_, sz_r, r3) in order {
+                        if self.check_deadline(deadline, abort_ref) {
+                            all_ok = false;
+                            break;
+                        }
+                        if sz_r == 1 {
+                            children.push((r3, StrategyNode::leaf(buckets[r3][0])));
+                            continue;
+                        }
+                        *next_fb.last_mut().unwrap() = r3;
+                        match self.solve_upper_node(
+                            &buckets[r3],
+                            &next_g,
+                            &next_fb,
+                            &child_stab,
+                            depth - 1,
+                            abort_ref,
+                            deadline,
+                        ) {
+                            Some(ch) => children.push((r3, ch)),
+                            None => {
+                                all_ok = false;
+                                break;
+                            }
+                        }
+                    }
+                    if all_ok {
+                        children.sort_by_key(|(fb, _)| *fb);
+                        let mut guard = winner_ref.lock().unwrap();
+                        if guard.is_none() {
+                            *guard = Some(StrategyNode {
+                                guess: g3,
+                                children,
+                            });
+                            abort_ref.store(true, Ordering::Relaxed);
+                        }
+                        break;
+                    }
+                });
+            }
+        });
+
+        winner.into_inner().unwrap()
+    }
+
     fn solve_upper_node(
         &self,
         cands: &[u32],
         hist_guesses: &[u32],
         hist_fbs: &[usize],
+        stab: &Stabilizer,
         depth: usize,
         abort: &AtomicBool,
+        deadline: Option<Instant>,
     ) -> Option<StrategyNode> {
-        if abort.load(Ordering::Relaxed) {
+        if self.check_deadline(deadline, abort) {
             return None;
         }
         self.stats.states_explored.fetch_add(1, Ordering::Relaxed);
@@ -610,122 +1539,242 @@ impl<'a> ExactSolver<'a> {
             self.stats.pruned_info_bound.fetch_add(1, Ordering::Relaxed);
             return None;
         }
-        if n > self.cap.upper_bound(depth, hist_fbs) {
+        if n > self.upper_state_ub(depth, hist_fbs) {
             self.stats.pruned_cap_bound.fetch_add(1, Ordering::Relaxed);
             return None;
         }
         if depth == 2 {
-            let g = self.find_2_solving_guess(cands, hist_guesses, hist_fbs)?;
+            let g = self.find_2_solving_guess_with_stab(cands, stab, hist_fbs)?;
             return Some(self.build_depth2_strategy(g, cands));
         }
 
-        // Canonical-state memoization lookup
-        let (canon_key, perm_to_canon) = if n <= CANON_SIZE_LIMIT {
-            canonicalize_candidate_set(self.game, cands)
-        } else {
-            (cands.to_vec(), Perm::identity(self.game.p, self.game.c))
-        };
-
-        {
-            let tt = self.upper_tt.read().unwrap();
-            if let Some(entry) = tt.get(&canon_key) {
-                if entry.max_impossible >= depth {
-                    self.stats.memo_hits.fetch_add(1, Ordering::Relaxed);
-                    return None;
-                }
-                if let Some((d_sol, ref strat)) = entry.solvable {
-                    if d_sol <= depth {
+        // Canonical-state memoization lookup (only when n <= CANON_SIZE_LIMIT)
+        let canon_entry: Option<(Vec<u32>, Perm)> = if n <= CANON_SIZE_LIMIT {
+            let (canon_key, perm_to_canon) = canonicalize_candidate_set(self.game, cands);
+            {
+                let tt = self.upper_tt.read().unwrap();
+                if let Some(entry) = tt.get(&canon_key) {
+                    if entry.max_impossible >= depth {
                         self.stats.memo_hits.fetch_add(1, Ordering::Relaxed);
-                        return Some(strat.map_perm(self.game, &perm_to_canon.inverse()));
+                        return None;
+                    }
+                    if let Some((d_sol, ref strat)) = entry.solvable {
+                        if d_sol <= depth {
+                            self.stats.memo_hits.fetch_add(1, Ordering::Relaxed);
+                            return Some(strat.map_perm(self.game, &perm_to_canon.inverse()));
+                        }
                     }
                 }
             }
-        }
-        self.stats.memo_misses.fetch_add(1, Ordering::Relaxed);
+            self.stats.memo_misses.fetch_add(1, Ordering::Relaxed);
+            Some((canon_key, perm_to_canon))
+        } else {
+            None
+        };
 
         // Precompute child bucket capacity bounds
         let m = self.game.num_nonterm_fb;
         let term = self.game.terminal_fb_idx;
         let mut child_ubs = vec![0u32; self.game.feedbacks.len()];
         for r in 0..m {
-            child_ubs[r] = self.cap.bucket_upper_bound(depth - 1, hist_fbs, r) as u32;
+            child_ubs[r] = self.upper_bucket_ub(depth - 1, hist_fbs, r) as u32;
         }
 
-        // Generate symmetry-reduced legal guesses under Stab(H)
-        let stab = Stabilizer::from_history(self.game, hist_guesses);
-        let reps = stab.orbit_reps(self.game);
-        self.stats.add_sym(self.game.num_codes, reps.len());
+        // Pre-pack candidates into L1-resident slice for fast inner scan
+        let cands_packed: Vec<u64> = if self.game.use_packed {
+            cands.iter().map(|&s| self.game.packed[s as usize]).collect()
+        } else {
+            Vec::new()
+        };
+
+        let use_inline_filter = stab.is_trivial() || stab.pos_elems.len() == 1;
+        let reps_vec: Vec<u32> = if use_inline_filter {
+            Vec::new()
+        } else {
+            stab.orbit_reps(self.game)
+        };
 
         // Score & soundly filter guesses using bucket capacity bounds + uninformative elimination
-        // Score tuple (minimize): (worst_bucket, sum_of_squares, not_in_cands_flag, guess_id)
-        let mut scored: Vec<(u32, u64, u8, u32)> = Vec::new();
+        let mut scored: Vec<(u64, u32, u64, u64, u32)> = Vec::new();
         let mut counts = vec![0u32; self.game.feedbacks.len()];
-        for g in reps {
-            if abort.load(Ordering::Relaxed) {
-                return None;
-            }
-            let max_nt = match self.partition_counts_bounded(g, cands, &child_ubs, &mut counts) {
-                Some(mx) => mx,
-                None => {
-                    self.stats.pruned_bucket_cap.fetch_add(1, Ordering::Relaxed);
+        let mut tested = 0usize;
+
+        if use_inline_filter {
+            let trivial = stab.is_trivial();
+            for g in 0..self.game.num_codes as u32 {
+                if (g & 2047) == 0 && self.check_deadline(deadline, abort) {
+                    return None;
+                }
+                if !trivial && !stab.is_canonical_guess(self.game, g) {
                     continue;
                 }
-            };
-            // Uninformative guess elimination (sound dominance): puts all cands in 1 non-term bucket
-            if counts[term] == 0 && max_nt as usize == n {
-                self.stats.pruned_dominated.fetch_add(1, Ordering::Relaxed);
-                continue;
+                tested += 1;
+                let max_nt = if self.game.use_packed {
+                    self.partition_counts_bounded_packed(g, &cands_packed, &child_ubs, &mut counts)
+                } else {
+                    self.partition_counts_bounded(g, cands, &child_ubs, &mut counts)
+                };
+                let max_nt = match max_nt {
+                    Some(mx) => mx,
+                    None => {
+                        self.stats.pruned_bucket_cap.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                };
+                if counts[term] == 0 && max_nt as usize == n {
+                    self.stats.pruned_dominated.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+                if max_nt <= 1 {
+                    self.stats.add_sym(self.game.num_codes, tested);
+                    let strat = self.build_depth2_strategy(g, cands);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
+                    return Some(strat);
+                }
+                if max_nt <= 2 {
+                    self.stats.add_sym(self.game.num_codes, tested);
+                    let strat = self.build_depth3_from_le2_buckets(g, cands);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
+                    return Some(strat);
+                }
+                scored.push(self.score_guess(depth, max_nt, &counts, &child_ubs, g));
             }
-            // Instant depth-2 win shortcut if max_nt <= 1
-            if max_nt <= 1 {
-                let strat = self.build_depth2_strategy(g, cands);
-                self.store_upper_solvable(canon_key, depth, &strat, &perm_to_canon);
-                return Some(strat);
+            self.stats.add_sym(self.game.num_codes, tested);
+        } else {
+            self.stats.add_sym(self.game.num_codes, reps_vec.len());
+            for (i, &g) in reps_vec.iter().enumerate() {
+                if (i & 511) == 0 && self.check_deadline(deadline, abort) {
+                    return None;
+                }
+                let max_nt = if self.game.use_packed {
+                    self.partition_counts_bounded_packed(g, &cands_packed, &child_ubs, &mut counts)
+                } else {
+                    self.partition_counts_bounded(g, cands, &child_ubs, &mut counts)
+                };
+                let max_nt = match max_nt {
+                    Some(mx) => mx,
+                    None => {
+                        self.stats.pruned_bucket_cap.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                };
+                if counts[term] == 0 && max_nt as usize == n {
+                    self.stats.pruned_dominated.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+                if max_nt <= 1 {
+                    let strat = self.build_depth2_strategy(g, cands);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
+                    return Some(strat);
+                }
+                if max_nt <= 2 {
+                    let strat = self.build_depth3_from_le2_buckets(g, cands);
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
+                    return Some(strat);
+                }
+                scored.push(self.score_guess(depth, max_nt, &counts, &child_ubs, g));
             }
-            let mut sum_sq = 0u64;
-            for r in 0..m {
-                let c = counts[r] as u64;
-                sum_sq += c * c;
-            }
-            let not_in_cands = if counts[term] > 0 { 0u8 } else { 1u8 };
-            scored.push((max_nt, sum_sq, not_in_cands, g));
         }
 
-        scored.sort_unstable();
-        if self.cfg.upper_beam > 0 && depth >= 3 {
-            let lim = if depth == 3 {
-                self.cfg.upper_beam * 4
-            } else {
-                self.cfg.upper_beam
-            };
-            if scored.len() > lim {
-                scored.truncate(lim);
+        let lim = self.beam_limit_for_depth(depth);
+        let truncated = self.select_beam_guesses(&mut scored, depth, lim);
+
+        let mut next_hist_fb = hist_fbs.to_vec();
+        next_hist_fb.push(0);
+
+        // Fast specialized depth == 3 path: refine child_stab once per g and solve depth-2 directly!
+        if depth == 3 {
+            for &(_, _, _, _, g) in &scored {
+                if self.check_deadline(deadline, abort) {
+                    return None;
+                }
+                let buckets = self.game.partition_buckets(g, cands);
+                let mut heavy_fbs: Vec<(usize, usize)> = (0..m)
+                    .filter(|&r| buckets[r].len() >= 3)
+                    .map(|r| (buckets[r].len(), r))
+                    .collect();
+                heavy_fbs.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+
+                let child_stab = stab.refine(self.game, g);
+                let mut heavy_guesses: Vec<(usize, u32)> = Vec::with_capacity(heavy_fbs.len());
+                let mut all_ok = true;
+                for &(_, r) in &heavy_fbs {
+                    *next_hist_fb.last_mut().unwrap() = r;
+                    match self.find_2_solving_guess_with_stab(&buckets[r], &child_stab, &next_hist_fb)
+                    {
+                        Some(g2) => heavy_guesses.push((r, g2)),
+                        None => {
+                            all_ok = false;
+                            break;
+                        }
+                    }
+                }
+                if all_ok {
+                    let mut children = Vec::new();
+                    for r in 0..m {
+                        let b = &buckets[r];
+                        if b.is_empty() {
+                            continue;
+                        }
+                        if b.len() == 1 {
+                            children.push((r, StrategyNode::leaf(b[0])));
+                        } else if b.len() == 2 {
+                            children.push((r, self.build_depth2_strategy(b[0], b)));
+                        } else {
+                            let g2 = heavy_guesses.iter().find(|&&(fr, _)| fr == r).unwrap().1;
+                            children.push((r, self.build_depth2_strategy(g2, b)));
+                        }
+                    }
+                    let strat = StrategyNode { guess: g, children };
+                    if let Some((ck, ptc)) = canon_entry {
+                        self.store_upper_solvable(ck, depth, &strat, &ptc);
+                    }
+                    return Some(strat);
+                }
             }
+            if !truncated && !abort.load(Ordering::Relaxed) {
+                if let Some((ck, _)) = canon_entry {
+                    self.store_upper_impossible(ck, 3);
+                }
+            }
+            return None;
         }
 
         let mut next_hist_g = hist_guesses.to_vec();
         next_hist_g.push(0);
-        let mut next_hist_fb = hist_fbs.to_vec();
-        next_hist_fb.push(0);
 
-        for &(_, _, _, g) in &scored {
-            if abort.load(Ordering::Relaxed) {
+        for &(_, _, _, _, g) in &scored {
+            if self.check_deadline(deadline, abort) {
                 return None;
             }
             let buckets = self.game.partition_buckets(g, cands);
-            // Fail-first branch ordering: largest bucket relative to capacity first
-            let mut order: Vec<(usize, usize)> = (0..m)
+            // Fail-first branch ordering: largest capacity-weighted load w = c^2 / ub first
+            let mut order: Vec<(u64, usize, usize)> = (0..m)
                 .filter(|&r| !buckets[r].is_empty())
-                .map(|r| (buckets[r].len(), r))
+                .map(|r| {
+                    let sz = buckets[r].len() as u64;
+                    let ub = (child_ubs[r] as u64).max(1);
+                    let w = (sz * sz * 1024) / ub;
+                    (w, buckets[r].len(), r)
+                })
                 .collect();
-            order.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+            order.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
 
             *next_hist_g.last_mut().unwrap() = g;
+            let child_stab = stab.refine(self.game, g);
             let mut children = Vec::with_capacity(order.len());
             let mut all_ok = true;
-            for (_, r) in order {
+            for (_, sz_r, r) in order {
                 *next_hist_fb.last_mut().unwrap() = r;
-                if buckets[r].len() == 1 {
+                if sz_r == 1 {
                     children.push((r, StrategyNode::leaf(buckets[r][0])));
                     continue;
                 }
@@ -733,8 +1782,10 @@ impl<'a> ExactSolver<'a> {
                     &buckets[r],
                     &next_hist_g,
                     &next_hist_fb,
+                    &child_stab,
                     depth - 1,
                     abort,
+                    deadline,
                 ) {
                     Some(ch) => children.push((r, ch)),
                     None => {
@@ -746,13 +1797,17 @@ impl<'a> ExactSolver<'a> {
             if all_ok {
                 children.sort_by_key(|(fb, _)| *fb);
                 let strat = StrategyNode { guess: g, children };
-                self.store_upper_solvable(canon_key, depth, &strat, &perm_to_canon);
+                if let Some((ck, ptc)) = canon_entry {
+                    self.store_upper_solvable(ck, depth, &strat, &ptc);
+                }
                 return Some(strat);
             }
         }
 
-        if self.cfg.upper_beam == 0 {
-            self.store_upper_impossible(canon_key, depth);
+        if !truncated && self.is_exact_below(depth) && !abort.load(Ordering::Relaxed) {
+            if let Some((ck, _)) = canon_entry {
+                self.store_upper_impossible(ck, depth);
+            }
         }
         None
     }
@@ -1270,6 +2325,9 @@ impl<'a> ExactSolver<'a> {
             }
         }
 
+        if abort.load(Ordering::Relaxed) {
+            return None;
+        }
         let final_entries: Vec<(u32, usize, Arc<RefuteNode>)> =
             entries.into_iter().map(|e| e.unwrap()).collect();
         let node = Arc::new(RefuteNode::Branch {
@@ -1332,4 +2390,36 @@ impl<'a> ExactSolver<'a> {
                 .fetch_add(1, Ordering::Relaxed);
         }
     }
+}
+
+/// Compute sound bucket-level 5-move capacity upper bound `cap_5(C(g0, r))` for each non-terminal `r`.
+fn compute_cap5_bucket_ub(game: &Game, cap: &CapacityTable) -> Vec<usize> {
+    let m = game.num_nonterm_fb;
+    let n = game.num_codes;
+    let all_ids: Vec<u32> = (0..n as u32).collect();
+    let g0_buckets = game.partition_buckets(0, &all_ids);
+    let stab0 = Stabilizer::from_history(game, &[0]);
+    let g2_reps = stab0.orbit_reps(game);
+
+    let mut cap5_bucket_ub = vec![0usize; m];
+    let mut counts = vec![0u32; game.feedbacks.len()];
+    for r in 0..m {
+        let b_r = &g0_buckets[r];
+        let mut best = 0usize;
+        for &g2 in &g2_reps {
+            game.partition_counts(g2, b_r, &mut counts);
+            let mut total = if game.feedback_idx(0, g2) == r { 1 } else { 0 };
+            for r2 in 0..m {
+                let sz = counts[r2] as usize;
+                if sz > 0 {
+                    total += sz.min(cap.cap4_bucket_ub[r]).min(cap.cap4_bucket_ub[r2]);
+                }
+            }
+            if total > best {
+                best = total;
+            }
+        }
+        cap5_bucket_ub[r] = best.min(b_r.len()).min(cap.cap5_global_ub);
+    }
+    cap5_bucket_ub
 }

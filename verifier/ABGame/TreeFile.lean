@@ -10,48 +10,86 @@ def checkedCode (p c : Nat) (symbols : List Nat) : Option (Code p c) := do
   let xs ← symbols.mapM fun n => if h : n < c then some (⟨n, h⟩ : Symbol c) else none
   if h : xs.length = p ∧ xs.Nodup then some ⟨xs, h⟩ else none
 
-private def parseLegacyCode (p c : Nat) (token : String) : Option (Code p c) := do
-  let fields := if token.contains ',' then (token.splitOn ",") else
-    token.toList.map (fun ch => String.singleton ch)
-  let symbols ← fields.mapM fun field => do
-    let n ← field.toNat?
-    if n = 0 then none else some (n - 1)
+def splitOnChar (sep : Char) (cs : List Char) : List (List Char) :=
+  let rec go : List Char → List Char → List (List Char) → List (List Char)
+    | [], cur, acc => (cur.reverse :: acc).reverse
+    | ch :: rest, cur, acc =>
+      if ch == sep then go rest [] (cur.reverse :: acc)
+      else go rest (ch :: cur) acc
+  go cs [] []
+
+def splitWhitespace (cs : List Char) : List (List Char) :=
+  let rec go : List Char → List Char → List (List Char) → List (List Char)
+    | [], [], acc => acc.reverse
+    | [], cur, acc => (cur.reverse :: acc).reverse
+    | ch :: rest, cur, acc =>
+      if ch == ' ' || ch == '\t' || ch == '\r' then
+        if cur.isEmpty then go rest [] acc
+        else go rest [] (cur.reverse :: acc)
+      else go rest (ch :: cur) acc
+  go cs [] []
+
+def parseNatChars (cs : List Char) : Option Nat :=
+  match cs with
+  | [] => none
+  | _ => cs.foldlM (fun acc ch =>
+      if '0' ≤ ch && ch ≤ '9' then some (acc * 10 + (ch.toNat - '0'.toNat))
+      else none) 0
+
+def parseSymbolChar (ch : Char) : Option Nat :=
+  if '1' ≤ ch && ch ≤ '9' then some (ch.toNat - '1'.toNat)
+  else if 'A' ≤ ch && ch ≤ 'Z' then some (ch.toNat - 'A'.toNat + 9)
+  else if 'a' ≤ ch && ch ≤ 'z' then some (ch.toNat - 'a'.toNat + 9)
+  else none
+
+def parseCodeChars (p c : Nat) (cs : List Char) : Option (Code p c) := do
+  let symbols ←
+    if cs.contains ',' then
+      (splitOnChar ',' cs).mapM fun field => do
+        let n ← parseNatChars field
+        if n = 0 then none else some (n - 1)
+    else
+      cs.mapM parseSymbolChar
   checkedCode p c symbols
 
-private def parseReply (token : String) : Option Feedback := do
-  match token.splitOn "A" with
+def parseReplyChars (cs : List Char) : Option Feedback := do
+  match splitOnChar 'A' cs with
   | [a, rest] =>
-    match rest.splitOn "B" with
-    | [b, ""] => return (← a.toNat?, ← b.toNat?)
+    match splitOnChar 'B' rest with
+    | [b, []] => return (← parseNatChars a, ← parseNatChars b)
     | _ => none
   | _ => none
 
-private def parseEdge (token : String) : Option (Feedback × Nat) := do
-  match token.splitOn ":" with
-  | [reply, child] => return (← parseReply reply, ← child.toNat?)
+private def parseEdgeChars (cs : List Char) : Option (Feedback × Nat) := do
+  match splitOnChar ':' cs with
+  | [reply, child] => return (← parseReplyChars reply, ← parseNatChars child)
   | _ => none
 
-private def parseNode (p c : Nat) (tokens : List String) : Option (Nat × TreeNode p c) := do
+private def parseNodeChars (p c : Nat) (tokens : List (List Char)) : Option (Nat × TreeNode p c) := do
   match tokens with
   | id :: depth :: guess :: size :: edges =>
-    let node ← id.toNat?
-    let _ ← depth.toNat?
-    let code ← parseLegacyCode p c guess
-    let declaredSize ← size.toNat?
-    let edges ← edges.mapM parseEdge
+    let node ← parseNatChars id
+    let _ ← parseNatChars depth
+    let code ← parseCodeChars p c guess
+    let declaredSize ← parseNatChars size
+    let edges ← edges.mapM parseEdgeChars
     if edges.length = declaredSize then
       return (node, ⟨code, edges⟩)
     else none
   | _ => none
 
-private def certificateLines (data : String) : List (List String) :=
-  let lines := (data.splitOn "\n").map fun line =>
-    ((((line.replace "\t" " ").trimAscii.toString).splitOn " ").filter (· != ""))
-  lines.filter fun fields => !(fields.isEmpty || (fields.headD "").startsWith "#")
+def certificateCharLines (data : String) : List (List (List Char)) :=
+  let rawLines := splitOnChar '\n' data.toList
+  let tokenized := rawLines.map splitWhitespace
+  tokenized.filter fun fields =>
+    match fields with
+    | [] => false
+    | ('#' :: _) :: _ => false
+    | _ => true
 
 /-- Only replay determines whether parsed data proves the upper bound. -/
 def parseTree (p c : Nat) (contents : String) : Option (Nat × Machine p c) := do
-  let rows ← (certificateLines contents).mapM (parseNode p c)
+  let rows ← (certificateCharLines contents).mapM (parseNodeChars p c)
   let (root, _) ← rows.head?
   let mut nodes : Array (Option (TreeNode p c)) := Array.replicate rows.length none
   for (id, node) in rows do
@@ -77,16 +115,16 @@ theorem fileUpperCheck_sound (fallback : Code p c) (data : String)
   · rename_i root machine _
     exact machine.check_sound root budget fallback ok
 
-private def parseRefutationRow (p c : Nat) (tokens : List String) :
+private def parseRefutationRowChars (p c : Nat) (tokens : List (List Char)) :
     Option ((Nat × List Nat) × (Feedback × Nat)) := do
   match tokens with
   | [node, guess, reply, child] =>
-    let g ← parseLegacyCode p c guess
-    return ((← node.toNat?, g.val.map Fin.val), (← parseReply reply, ← child.toNat?))
+    let g ← parseCodeChars p c guess
+    return ((← parseNatChars node, g.val.map Fin.val), (← parseReplyChars reply, ← parseNatChars child))
   | _ => none
 
 def parseExplicitRefutation (p c : Nat) (data : String) : Option (RefutationTable p c) := do
-  let rows ← (certificateLines data).mapM (parseRefutationRow p c)
+  let rows ← (certificateCharLines data).mapM (parseRefutationRowChars p c)
   return fun node guess =>
     (rows.find? (fun entry => entry.1 == (node, guess.val.map Fin.val))).map Prod.snd
 

@@ -1,0 +1,219 @@
+=== Strategy Certificate Analysis: D:\Code\GitHub Desktop\1A2B\ab-proof\results\ab_5_11\ab_5_11_upper_d8.strategy.cert ===
+Root guess: (0, 1, 2, 3, 4), nodes=70932, secrets=55440, avg=6.3100
+Overall depth histogram: {1: 1, 2: 5, 3: 40, 4: 661, 5: 5963, 6: 24981, 7: 22961, 8: 828}
+Secrets requiring depth 8: 828 / 55440 (1.494%)
+
+Per-r1 breakdown (sorted by |C(g0, r1)| desc):
+r1       |S1|  maxD   d<=6    d=7    d=8  g2 in d8 strat
+0A2B    15600     8   5822   9179    599  (1, 5, 3, 6, 7)
+0A3B     9600     8   4771   4793     36  (1, 0, 3, 4, 5)
+1A1B     7200     8   4745   2424     31  (0, 1, 5, 6, 7)
+0A1B     7200     8   3484   3579    137  (1, 5, 6, 7, 8)
+1A2B     6300     8   4024   2255     21  (0, 1, 2, 5, 6)
+2A1B     1800     7   1774     26      0  (0, 1, 3, 5, 6)
+1A0B     1800     8   1483    313      4  (0, 1, 3, 5, 6)
+0A4B     1590     7   1522     68      0  (1, 2, 5, 4, 6)
+1A3B     1320     7   1292     28      0  (0, 1, 3, 5, 6)
+2A0B     1200     7   1168     32      0  (0, 2, 5, 6, 7)
+0A0B      720     7    456    264      0  (0, 1, 5, 6, 7)
+2A2B      540     6    540      0      0  (0, 2, 3, 5, 6)
+3A0B      300     6    300      0      0  (0, 2, 5, 4, 6)
+3A1B      120     5    120      0      0  (0, 2, 5, 4, 6)
+1A4B       45     6     45      0      0  (0, 1, 2, 4, 3)
+0A5B       44     6     44      0      0  (1, 2, 3, 4, 0)
+4A0B       30     5     30      0      0  (0, 1, 3, 5, 6)
+2A3B       20     5     20      0      0  (0, 1, 3, 4, 2)
+3A2B       10     5     10      0      0  (0, 2, 1, 4, 5)
+
+Branches with depth-8 leaves: ['0A2B', '0A3B', '1A1B', '0A1B', '1A2B', '1A0B']
+
+  Detailed (r1=0A2B, g2=(1, 5, 3, 6, 7)) sub-buckets containing depth-8 leaves:
+  r2       |S2|  d8_cnt     %d8  cap4_ub[r2]
+  0A2B     3987     359   9.00%         2443
+  0A1B     2052      90   4.39%         1980
+  1A1B     2046      83   4.06%         2329
+  0A3B     2564      58   2.26%         2320
+  1A2B     1881       8   0.43%         2236
+  1A0B      522       1   0.19%         1230
+
+  Detailed (r1=0A3B, g2=(1, 0, 3, 4, 5)) sub-buckets containing depth-8 leaves:
+  r2       |S2|  d8_cnt     %d8  cap4_ub[r2]
+  0A2B     2220      21   0.95%         2443
+  1A2B     1670       7   0.42%         2236
+  0A3B     2080       7   0.34%         2320
+  1A1B     1320       1   0.08%         2329
+
+  Detailed (r1=1A1B, g2=(0, 1, 5, 6, 7)) sub-buckets containing depth-8 leaves:
+  r2       |S2|  d8_cnt     %d8  cap4_ub[r2]
+  0A2B     1476      14   0.95%         2443
+  1A1B     1188       7   0.59%         2329
+  1A2B     1098       5   0.46%         2236
+  0A1B      900       3   0.33%         1980
+  2A0B      288       2   0.69%         1119
+
+  Detailed (r1=0A1B, g2=(1, 5, 6, 7, 8)) sub-buckets containing depth-8 leaves:
+  r2       |S2|  d8_cnt     %d8  cap4_ub[r2]
+  0A2B     1500      70   4.67%         2443
+  0A3B     1930      50   2.59%         2320
+  1A2B     1284      11   0.86%         2236
+  1A1B      690       6   0.87%         2329
+
+  Detailed (r1=1A2B, g2=(0, 1, 2, 5, 6)) sub-buckets containing depth-8 leaves:
+  r2       |S2|  d8_cnt     %d8  cap4_ub[r2]
+  1A1B     1344       9   0.67%         2329
+  1A2B     1380       7   0.51%         2236
+  0A2B     1080       3   0.28%         2443
+  0A3B      660       1   0.15%         2320
+  0A1B      504       1   0.20%         1980
+
+  Detailed (r1=1A0B, g2=(0, 1, 3, 5, 6)) sub-buckets containing depth-8 leaves:
+  r2       |S2|  d8_cnt     %d8  cap4_ub[r2]
+  1A1B      396       3   0.76%         2329
+  0A1B      336       1   0.30%         1980
+
+  Top 15 (r1, r2, r3) sub-sub-buckets by depth-8 leaf count:
+  (r1, r2, r3)             |S3|  d8_cnt
+  (0A2B,0A2B,0A2B)          864     127
+  (0A2B,0A2B,0A1B)          696     120
+  (0A2B,0A2B,1A1B)          660      59
+  (0A2B,0A1B,0A2B)          422      55
+  (0A2B,1A1B,0A2B)          354      31
+  (0A2B,0A2B,0A3B)          621      28
+  (0A1B,0A2B,0A2B)          346      27
+  (0A1B,0A2B,0A3B)          344      26
+  (0A2B,0A2B,1A2B)          513      23
+  (0A1B,0A3B,0A2B)          410      22
+  (0A2B,1A1B,0A1B)          244      21
+  (0A2B,0A3B,0A2B)          479      18
+  (0A2B,1A1B,1A1B)          382      16
+  (0A2B,0A3B,1A1B)          365      16
+  (0A1B,0A2B,1A2B)          276      16
+
+=== Second-Guess Orbit & Bucket-Level cap_5_ub Analysis ===
+
+Bucket-level sound cap_5_ub(C(g0, r)) (5 moves remaining, i.e., for depth-6 refutation or depth-7 child):
+r      |C(g0,r)|  cap4_ub cap5_ub_bkt  best_g2_w  best_g2_w / cap5_ub_bkt(r2)
+0A2B       15600     2443       13740       3987  (0A2B: 3987/13740 = 0.290)
+0A3B        9600     2320        9600       2220  (0A2B: 2220/13740 = 0.162)
+0A1B        7200     1980        7200       1930  (0A3B: 1930/9600 = 0.201)
+1A1B        7200     2329        7200       1476  (0A2B: 1476/13740 = 0.107)
+1A2B        6300     2236        6300       1380  (1A2B: 1380/6300 = 0.219)
+1A0B        1800     1230        1800        396  (1A1B: 396/7200 = 0.055)
+2A1B        1800     1491        1800        384  (1A1B: 384/7200 = 0.053)
+0A4B        1590      970        1590        368  (0A2B: 368/13740 = 0.027)
+1A3B        1320      872        1320        320  (0A2B: 320/13740 = 0.023)
+2A0B        1200     1119        1200        246  (0A2B: 246/13740 = 0.018)
+0A0B         720      394         720        234  (0A2B: 234/13740 = 0.017)
+2A2B         540      540         540        124  (0A2B: 124/13740 = 0.009)
+3A0B         300      300         300         64  (1A1B: 64/7200 = 0.009)
+3A1B         120      120         120         28  (1A2B: 28/6300 = 0.004)
+1A4B          45       45          45         18  (1A3B: 18/1320 = 0.014)
+0A5B          44       44          44         15  (1A4B: 15/45 = 0.333)
+4A0B          30       30          30          9  (2A0B: 9/1200 = 0.007)
+2A3B          20       20          20          7  (2A3B: 7/20 = 0.350)
+3A2B          10       10          10          4  (1A2B: 4/6300 = 0.001)
+
+Sound cap_6_ub(X) = 1 + sum_r cap_5_ub(C(g0, r)) = 53580 (vs N = 55440)
+
+=== All 36 g2 Orbits on r1 = 0A2B (|S1| = 15600) ===
+Rk g2            type           orbSz worst w_r2    2nd 2_r2  >c4    max(sz/c5b) c5(g2) sum_sq/1e6
+ 1 1,5,3,6,7     P2+P2+P1        7200  3987 0A2B   2564 0A3B    3  0.800(3A2B)  13740      35.69
+ 2 1,2,5,6,7     P3+P1+P1        7200  4008 0A2B   2587 0A3B    3  0.800(3A2B)  13714      35.74
+ 3 1,0,5,6,7     C2,P1+P1+P1     1200  4032 0A2B   2604 0A3B    3  0.900(3A2B)  13691      35.80
+ 4 1,2,5,4,6     P3+P2           3600  4172 0A2B   2280 0A3B    2  0.433(0A0B)  13691      36.71
+ 5 1,2,3,5,6     P4+P1           3600  4196 0A2B   2272 0A3B    2  0.433(0A0B)  13667      36.73
+ 6 1,0,3,5,6     C2,P2+P1        1800  4196 0A2B   2272 0A3B    2  0.433(0A0B)  13667      36.73
+ 7 1,2,0,5,6     C3,P1+P1         600  4224 0A2B   2256 0A3B    2  0.433(0A0B)  13639      36.77
+ 8 0,2,5,6,7     C1,P2+P1+P1     7200  4392 0A2B   2992 0A3B    3  0.750(0A5B)  12871      39.65
+ 9 1,5,6,7,8     P2+P1+P1+P1     7200  4422 0A2B   2880 0A3B    2  0.433(4A0B)  13061      39.70
+10 1,0,3,2,5     C2+C2,P1          90  4560 0A2B   2640 1A1B    3  0.500(2A0B)  12752      42.84
+11 1,2,3,0,5     C4,P1            180  4560 0A2B   2640 1A1B    3  0.500(2A0B)  12752      42.84
+12 1,2,3,4,5     P5               720  4620 0A2B   2640 1A1B    3  0.450(2A0B)  12752      43.02
+13 1,0,3,4,5     C2,P3            360  4620 0A2B   2640 1A1B    3  0.450(2A0B)  12752      43.02
+14 1,2,0,4,5     C3,P2            240  4620 0A2B   2640 1A1B    3  0.450(2A0B)  12752      43.02
+15 0,5,6,7,8     C1,P1+P1+P1+P1  1800  4620 0A2B   3456 0A3B    2  0.428(0A4B)  12287      43.43
+16 0,2,5,4,6     C1,P2+P2        1800  4628 0A2B   2632 0A3B    3  0.433(0A0B)  12779      40.99
+17 0,2,3,5,6     C1,P3+P1        3600  4640 0A2B   2632 0A3B    3  0.433(0A0B)  12767      41.01
+18 1,0,2,5,6     C2+C1,P1+P1      900  4656 0A2B   2624 0A3B    3  0.433(0A0B)  12759      41.05
+19 0,1,5,6,7     C1+C1,P1+P1+P1  1200  4794 0A2B   3450 0A3B    3  1.000(0A5B)  11975      44.73
+20 5,6,7,8,9     P1+P1+P1+P1+P1   720  5070 0A2B   4160 0A3B    4  0.433(0A3B)  10628      56.72
+21 1,2,0,3,5     C3+C1,P1         240  5100 0A2B   2580 0A3B    4  0.371(0A2B)  12072      48.02
+22 0,1,3,5,6     C1+C1,P2+P1     1800  5108 0A2B   3040 0A3B    3  0.433(0A0B)  11747      46.54
+23 0,2,3,4,5     C1,P4            720  5180 0A2B   2540 0A3B    3  0.377(0A2B)  12103      48.27
+24 1,0,2,4,5     C2+C1,P2         360  5180 0A2B   2540 0A3B    3  0.377(0A2B)  12103      48.27
+25 0,1,2,5,6     C1+C1+C1,P1+P1   300  5592 0A2B   3504 0A3B    3  0.433(0A0B)  10655      53.62
+26 1,0,2,3,5     C2+C1+C1,P1      180  5700 0A2B   2960 0A3B    3  0.415(0A2B)  10923      54.81
+27 0,1,3,4,5     C1+C1,P3         360  5800 0A2B   2900 0A3B    3  0.422(0A2B)  10943      55.20
+28 0,1,2,4,5     C1+C1+C1,P2      120  6480 0A2B   3300 0A3B    3  0.472(0A2B)   9683      64.43
+29 0,1,2,3,5     C1+C1+C1+C1,P1    30  7080 0A2B   3840 0A3B    3  0.515(0A2B)   8303      75.83
+30 1,2,0,4,3     C3+C2             20  9000 0A2B   5400 1A1B    3  1.000(2A0B)   5891     111.60
+31 1,2,3,4,0     C5                24  9000 0A2B   5400 1A1B    3  1.000(2A0B)   5891     111.60
+32 1,0,3,2,4     C2+C2+C1          15 10080 0A2B   4800 1A1B    2  0.734(0A2B)   5492     125.16
+33 1,2,3,0,4     C4+C1             30 10080 0A2B   4800 1A1B    2  0.734(0A2B)   5492     125.16
+34 1,2,0,3,4     C3+C1+C1          20 11280 0A2B   3960 1A1B    2  0.821(0A2B)   5132     143.05
+35 1,0,2,3,4     C2+C1+C1+C1       10 12600 0A2B   2880 1A1B    2  0.917(0A2B)   4892     167.07
+36 0,1,2,3,4     C1+C1+C1+C1+C1     1 15600 0A2B      0 0A0B    1  1.135(0A2B)   2443     243.36
+
+=== Depth-3 Split Preview on Top-3 g2 Orbits for r1 = 0A2B ===
+
+Rank 1: g2=(1, 5, 3, 6, 7) (P2+P2+P1), worst bucket r2=0A2B has |S2|=3987 (5 moves left for d=7)
+  Top-5 r2 buckets: [('0A2B', 3987), ('0A3B', 2564), ('0A1B', 2052), ('1A1B', 2046), ('1A2B', 1881)]
+  Sampled 237 g3 candidates on |S2|=3987: best minimax |S3|=910 at 0A2B (g3=(8, 10, 5, 2, 1)) vs cap4_ub=2443
+  Best cap4-ratio g3=(6, 2, 7, 10, 1): worst |S3|=922, max(|S3|/cap4_ub)=0.377 at 0A2B
+
+Rank 2: g2=(1, 2, 5, 6, 7) (P3+P1+P1), worst bucket r2=0A2B has |S2|=4008 (5 moves left for d=7)
+  Top-5 r2 buckets: [('0A2B', 4008), ('0A3B', 2587), ('0A1B', 2034), ('1A1B', 2016), ('1A2B', 1867)]
+  Sampled 237 g3 candidates on |S2|=4008: best minimax |S3|=912 at 0A2B (g3=(7, 0, 4, 2, 3)) vs cap4_ub=2443
+  Best cap4-ratio g3=(7, 0, 4, 2, 3): worst |S3|=912, max(|S3|/cap4_ub)=0.373 at 0A2B
+
+Rank 3: g2=(1, 0, 5, 6, 7) (C2,P1+P1+P1), worst bucket r2=0A2B has |S2|=4032 (5 moves left for d=7)
+  Top-5 r2 buckets: [('0A2B', 4032), ('0A3B', 2604), ('0A1B', 2016), ('1A1B', 1980), ('1A2B', 1866)]
+  Sampled 237 g3 candidates on |S2|=4032: best minimax |S3|=929 at 0A2B (g3=(2, 10, 7, 0, 9)) vs cap4_ub=2443
+  Best cap4-ratio g3=(5, 8, 1, 4, 6): worst |S3|=936, max(|S3|/cap4_ub)=0.383 at 0A2B
+
+Analysis completed in 8.11s.
+
+=== Phase 2: Branch-by-Branch Depth-7 Status & Bounded Heuristic Attempts ===
+
+Verified branch strategy certificates in ab-proof/results/ab_5_11/branches/ (replayed exhaustively via scripts/merge_ab511_d7.py merge):
+- Solved and verified at total depth <= 7: 17 / 19 non-terminal r1 branches (32,639 branch secrets + 1 root secret = 32,640 / 55,440 secrets, 58.87%).
+  Branches solved: 0A0B (720), 0A3B (9600), 0A4B (1590), 0A5B (44), 1A0B (1800), 1A1B (7200), 1A2B (6300), 1A3B (1320), 1A4B (45), 2A0B (1200), 2A1B (1800), 2A2B (540), 2A3B (20), 3A0B (300), 3A1B (120), 3A2B (10), 4A0B (30).
+- Remaining unsolved at depth 7: 2 / 19 non-terminal r1 branches (22,800 / 55,440 secrets, 41.13%):
+  - 0A1B (7,200 secrets; cap2=17, cap3=196, cap4_ub=1980, best_g2_w=1930)
+  - 0A2B (15,600 secrets; cap2=20, cap3=251, cap4_ub=2443, best_g2_w=3987)
+
+Diagnosis of prior wide-beam timeouts (branches/branch_r1_0A1B_d7_meta.json, branch_r1_0A2B_d7_meta.json):
+- 0A1B prior run (--par-mode d5 --max-g2 15 --score cubic --beam-d5 18 --beam-d4 16 --beam-d3 48 --timeout-secs 70):
+  Timed out at 70.003s with states_explored=2770, base2_checks=123633, guesses_total_before_sym=6,956,167,680.
+  Cause: Each failed trivial-stabilizer depth-2 check scans all 55,440 codes (123,633 * 55,440 ~= 6.85e9); the wide 18x16x48 beam trapped execution in deep backtracking inside early g2 orbits.
+- 0A2B prior run (--par-mode d5 --max-g2 15 --score entropy --beam-d5 24 --beam-d4 16 --beam-d3 48 --timeout-secs 35):
+  Timed out at 35.016s with states_explored=3279, base2_checks=13, pruned_bucket_cap=155,743,333.
+  Cause: Wide 24x16 d5/d4 beam spent the entire budget scanning depth-4 guesses inside the first g2 orbit before reaching depth-2 leaves.
+
+Phase 2 bounded heuristic runs (--threads 4, outputs in ab-proof/runs/):
+1. r1=0A1B | score=minimax | par-mode=g2 | all 35 surviving g2 orbits | beam=(d5=4, d4=5, d3=20) | timeout=80s
+   - Run dir: ab-proof/runs/20261205-0921-b-ab511-0A1B-minimax
+   - Outcome: NOT FOUND (heuristic/budgeted; all 35 g2 orbits finished without timeout)
+   - Elapsed: upper_search=10.007s (total=12.320s), peak_mem=14.80 MB
+   - Stats: states_explored=807, canon=58, base2_checks=11,585, pruned_bucket_cap=26,462,514
+2. r1=0A1B | score=mix | par-mode=g2 | max-g2=12 | beam=(d5=8, d4=8, d3=40) | timeout=80s
+   - Run dir: ab-proof/runs/20261205-0922-b-ab511-0A1B-mix
+   - Outcome: NOT FOUND (heuristic/budgeted; all 12 g2 orbits finished without timeout)
+   - Elapsed: upper_search=17.608s (total=20.134s), peak_mem=18.75 MB
+   - Stats: states_explored=937, canon=28, base2_checks=31,533, pruned_bucket_cap=38,698,755
+3. r1=0A1B | score=ratio | par-mode=g2 | max-g2=12 | beam=(d5=8, d4=8, d3=48) | timeout=80s
+   - Run dir: ab-proof/runs/20261205-0923-b-ab511-0A1B-ratio
+   - Outcome: NOT FOUND (heuristic/budgeted; all 12 g2 orbits finished without timeout)
+   - Elapsed: upper_search=24.229s (total=26.835s), peak_mem=14.86 MB
+   - Stats: states_explored=876, canon=0, base2_checks=37,024, pruned_bucket_cap=36,160,599
+4. r1=0A2B | score=minimax | par-mode=g2 | max-g2=12 | beam=(d5=4, d4=5, d3=20) | timeout=60s
+   - Run dir: ab-proof/runs/20261205-0924-b-ab511-0A2B-minimax
+   - Outcome: NOT FOUND (heuristic/budgeted; all 12 g2 orbits finished without timeout)
+   - Elapsed: upper_search=6.776s (total=9.220s), peak_mem=10.79 MB
+   - Stats: states_explored=300, canon=2, base2_checks=1,478, pruned_bucket_cap=8,801,298
+
+Experimental observations (NOT lower-bound proofs):
+- All runs above are heuristic/beamed searches; "NOT FOUND" does not establish impossibility of depth 7 for either 0A1B or 0A2B.
+- Proven bounds for AB(5, 11) remain 7 <= AB(5, 11) <= 8 (exact d=6 refutation certificate and d=8 strategy certificate).
+- Structurally, 0A1B has tighter subtree capacities (cap2=17, cap3=196, cap4_ub=1980) than 0A3B (19/238/2320) with best_g2_w=1930 (r2=0A3B); in all tested beams, nearly every depth-4 candidate failed on its first depth-3 child. In 0A2B, best_g2_w=3987 (r2=0A2B) leaves |S4| near cap3(0A2B)=251, triggering heavy cap2_bucket pruning at depth 3.
+

@@ -26,7 +26,7 @@ g++ -std=c++17 -O3 -fopenmp verifier/verify.cpp -o abverify
 
 `refute C TABLE DEPTH` 接受任意預算的明示下界憑證。每列為 `node guess reply child`，root ID 為 0。每個剩餘步數大於零的可達狀態都要為每個合法 guess 提供一列及一個非終止回應。預算用盡時，程式必須仍能重建至少一個相容 secret，該葉無需附列。節點 ID 可以重用，每條到達路徑依自己的候選集合與剩餘步數重驗。這個格式的大小視展開樹而定。
 
-`lower C REFUTATION FIRST_REPLY` 讀取現有 G2/G3 壓縮格式，固定檢查六步預算。命令列提供第一手 `12345` 的回應。每個 G2 區塊提供第二手及一個非終止回應，每列 G3 提供第三手及一個非終止回應。標記 `S` 以重算容量否決。標記 `D` 檢查每一個第四手，並在需要時檢查每一個第五手。未列出的第二手軌道要逐一通過全域四步容量檢查。程式忽略記錄中的 stabilizer 大小、代表數及 bucket 大小。
+`lower C REFUTATION FIRST_REPLY [REMAINING]` 讀取現有 G2/G3 壓縮格式，支援剩餘手數 `REMAINING` 為 `4`（檢查五步預算）或 `5`（預設，檢查六步預算）。命令列提供第一手 `12345` 的回應。每個 G2 區塊提供第二手及一個非終止回應，每列 G3 提供第三手及一個非終止回應。標記 `S` 以重算容量否決（`REMAINING=5` 比 `m3`，`REMAINING=4` 比 `m2`）。標記 `N` 檢查該猜測未分割當前集合。標記 `D` 在 `REMAINING=5` 時檢查每一個第四手（並在需要時檢查每一個第五手），在 `REMAINING=4` 時檢查不存在兩步分離猜測。未列出的第二手軌道逐一檢查是否未分割第一手集合，或有非終止分支超過容量（`REMAINING=5` 比全域四步容量，`REMAINING=4` 比該回應之 `m3`）。程式忽略記錄中的 stabilizer 大小、代表數及 bucket 大小。單字元格式同時支援 `1`–`9` 與 `A`=10。
 
 ## AB(5,9) 驗證結果
 
@@ -50,11 +50,11 @@ g++ -std=c++17 -O3 -fopenmp verifier/verify.cpp -o abverify
 
 從 `verifier` 目錄執行 `lake build`。`ABGame.Spec` 定義合法碼、feedback、歷史、策略、最小預算和上下界量詞。 `ABGame.Checker` 證明策略機重放、明示下界 checker 及任意已證明 feedback 保持的雙射之 soundness。 `ABGame.TreeFile` 將策略檔接到重放 checker，透過 `mem_allCodes` 證明規格中的每個合法 secret 都被涵蓋。
 
-`lake build ABGame.Tests` 執行小型 kernel 降階測試。`lake build ABGame.Benchmark` 對原始策略檔執行 Lean 檢查並印出 `ab59_le` 的公理依賴。
+`lake build` 編譯整個 `ABGame` 套件（含 `Spec`、`Checker`、`TreeFile`、`Symmetry`、`FastOps`、`Capacity`、`AB55`、`AB56`、`AB57`）。`lake build ABGame.Tests` 執行 kernel 降階與 `checkK5Refutation` 測試。`lake build ABGame.Benchmark` 對 `AB(5,9)` 策略檔執行 Lean 檢查並印出 `ab59_le` 的公理依賴。
 
-- **一般化 soundness 定理。** 由 Lean kernel 檢查證明項。以 `#print axioms` 檢視所用的 Lean 邏輯公理。
-- **AB(5,9) 上界計算。** Benchmark 使用 `native_decide`。Lean kernel 檢查由 checker soundness 推得上界的證明項，接受 native 計算結果時另依賴 Lean 的編譯器、native evaluator 和執行環境。該依賴以生成的公理反映在 `#print axioms`。
-- **AB(5,9) 壓縮下界。** 這個格式由 C++ verifier 依上述論證檢查。接受該計算的 TCB 含 checker 實作、C++ 編譯器、標準函式庫、OpenMP runtime 和執行環境。明示下界 checker 的 Lean soundness 無法直接替代壓縮格式的容量計算。要取得 Lean 的 benchmark 下界，仍需在 Lean 中形式化容量剪枝並檢查此憑證，或提供 Lean checker 可驗的明示下界資料。
+- **一般化 soundness 定理。** 由 Lean kernel 檢查證明項（含 `fileUpperCheckFast_sound`、`checkK4Refutation_sound`、`checkK5Refutation_sound` 等任意 `p ≤ c` 之容量與軌道覆蓋定理），公理依賴僅為 `[propext, Classical.choice, Quot.sound]`，無 `native_decide`。
+- **已形式化實例（`AB 5 5 = 6`、`AB 5 6 = 6`、`AB 5 7 = 6` 與 `AB 5 9 ≤ 7`）。** 各模組（`ABGame.AB55`、`ABGame.AB56`、`ABGame.AB57`、`ABGame.Benchmark`）以 `native_decide` 驗證具體憑證。Lean kernel 檢查由 soundness 定理推得上下界的證明項，接受 native 計算結果時另依賴 Lean 編譯器、native evaluator 和執行環境，並於 `#print axioms` 明確列出。
+- **大型壓縮下界（如 `AB(5,10)`、`AB(5,9)`）。** 由 C++ verifier 依上述論證檢查。接受該計算的 TCB 含 checker 實作、C++ 編譯器、標準函式庫、OpenMP runtime 和執行環境。`checkK5Refutation_sound` 已在 Lean 完成一般化證明，但 `AB(5,10)` 實例於單執行緒 `native_decide` 下耗時較長，尚未納入預設 `lake build`。
 - **憑證產生器。** 主搜尋器產出可否證的資料。兩套 checker 的模型或規則若有錯，成果仍受影響。任何 checker 都不採用搜尋器的 feedback 表、候選集合或 hash 作為數學事實。
 
 [Lean 的證明驗證與 native 計算說明](https://lean-lang.org/doc/reference/latest/ValidatingProofs/)

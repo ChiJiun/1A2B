@@ -1,0 +1,50 @@
+{
+  "p": 5,
+  "c": 11,
+  "secret_count": 55440,
+  "nonterm_feedbacks": 19,
+  "mode": "upper",
+  "command": "D:\\cargo-target\\release\\ab-solver.exe solve --p 5 --c 11 --threads 6 --out-dir D:\\Code\\GitHub Desktop\\1A2B\\ab-proof\\results\\ab_5_11\\branches --mode upper --depth 7 --only-r1 0A1B --par-mode d5 --max-g2 15 --score cubic --beam-d5 18 --beam-d4 16 --beam-d3 48 --timeout-secs 70",
+  "threads": 6,
+  "refute_leaf_depth": 3,
+  "lower_bound": 6,
+  "upper_bound": null,
+  "exact_value": null,
+  "cap_table": {
+    "cap2_global": 20,
+    "cap3_global": 251,
+    "cap4_global": 2472,
+    "cap5_global_ub": 18494
+  },
+  "timing_seconds": {
+    "capacity": 2.972520,
+    "lower_search": 0.000000,
+    "upper_search": 70.002672,
+    "total": 72.998083
+  },
+  "peak_memory_bytes": 19939328,
+  "peak_memory_mb": 19.016,
+  "stats": {
+    "states_explored": 2770,
+    "canonical_states_stored": 42,
+    "memo_hits": 18,
+    "memo_misses": 2743,
+    "pruned_cand_count": 0,
+    "pruned_info_bound": 0,
+    "pruned_cap_bound": 0,
+    "pruned_bucket_cap": 129258811,
+    "pruned_dominated": 3,
+    "guesses_total_before_sym": 6956167680,
+    "guesses_after_sym": 6943001841,
+    "base2_checks": 123633,
+    "base3_checks": 0
+  },
+  "certificates": {
+    "strategy_path": null,
+    "strategy_nodes": 0,
+    "strategy_sha256": null,
+    "refute_path": null,
+    "refute_nodes": 0,
+    "refute_sha256": null
+  }
+}

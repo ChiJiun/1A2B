@@ -117,7 +117,7 @@ theorem Symmetry.branch_image (τ : Symmetry p c) (state : State p c)
       rw [← h, τ.leftInv]
   have hfb : feedback (τ.act g) s = feedback g (τ.inv s) := by
     simpa only [τ.rightInv] using τ.preserves g (τ.inv s)
-  simp only [Symmetry.image, branch, heq, hfb]
+  simp only [Symmetry.image, branch, ne_eq, heq, hfb]
 
 theorem Symmetry.refutable_image (τ : Symmetry p c) (state : State p c) :
     Refutable (τ.image state) k ↔ Refutable state k := by

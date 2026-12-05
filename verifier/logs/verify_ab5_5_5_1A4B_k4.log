@@ -1,0 +1,6 @@
+Recomputed |feedback| = 5, capacity(4) = 56
+First bucket = 45, second-guess orbits = 7, remaining = 4
+Checked second guess rank 1 (0 endgame checks)
+Checked second guess rank 3 (0 endgame checks)
+Checked second guess rank 27 (0 endgame checks)
+LOWER VERIFIED - 5 guesses impossible (remaining=4), 4 omitted second-guess orbits, 70 capacity witnesses, 0 no-split witnesses, 0 endgame witnesses

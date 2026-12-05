@@ -1,0 +1,5 @@
+CMD: C:\Users\USER\anaconda3\python.exe D:\Code\GitHub Desktop\1A2B\ab-independent-verifier\check_abproof_spec.py verify-lower C:\Users\USER\AppData\Local\Temp\tmp108c037m\tamper_lower_orbit.refute.cert
+EXIT_CODE: 1
+--- STDOUT ---
+--- STDERR ---
+REJECTED: BRANCH orbit coverage incomplete at node 1 (d=5): covered 54720/55440 codes across 35 distinct orbits

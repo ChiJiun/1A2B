@@ -2,3 +2,8 @@ import ABGame.Spec
 import ABGame.Checker
 import ABGame.TreeFile
 import ABGame.Symmetry
+import ABGame.FastOps
+import ABGame.Capacity
+import ABGame.AB55
+import ABGame.AB56
+import ABGame.AB57

@@ -1,0 +1,5 @@
+CMD: C:\Users\USER\anaconda3\python.exe D:\Code\GitHub Desktop\1A2B\ab-independent-verifier\check_abproof_spec.py verify-upper D:\Code\GitHub Desktop\1A2B\ab-proof\results\validation\tampered.strategy.cert
+EXIT_CODE: 1
+--- STDOUT ---
+--- STDERR ---
+REJECTED: Secret (1, 2, 4) exceeded DEPTH=3

@@ -1,0 +1,1 @@
+VERIFIED UPPER BOUND: AB(5,8) <= 7 | worst_case=7 | secrets=6720 | nodes=8645 (used=8645) | avg=5.4674 | hist=[1, 6, 38, 516, 2464, 3635, 60] | time=0.070s | sha256=2e19707fae3a579b522e0cad4df1511cc499a77f7abf18946000bfb8b711c513

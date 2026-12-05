@@ -1,0 +1,15 @@
+{
+  "job_id": "20261204-2114-B-verify-ab58-59-lower",
+  "lane": "B",
+  "task": "T9",
+  "source_commit": "11b083f35611571f55323005039e58524f946753",
+  "dirty_worktree": true,
+  "exe_path": "ab-proof/runs/20261204-2114-B-verify-ab58-59-lower/ab-verifier.exe",
+  "exe_sha256": "9081a872e557692d5719076be3b5e4dd385804bdccb4f0484769ecab3e0fcf96",
+  "threads": 8,
+  "timeout_seconds": 1800,
+  "inputs": [
+    "ab-proof/results/ab_5_9/ab_5_9_lower_d6.refute.cert",
+    "ab-proof/results/ab_5_8/ab_5_8_lower_d6.refute.cert"
+  ]
+}

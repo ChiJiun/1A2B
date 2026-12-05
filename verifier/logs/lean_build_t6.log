@@ -1,0 +1,63 @@
+# Lean 4 Verification Build Log (Task T6 Phase 2)
+Toolchain: leanprover/lean4:v4.35.0
+Directory: verifier/
+Commands:
+  lake clean
+  lake build
+  lake build ABGame.Tests
+
+## Build Summary
+- `lake build` (30 jobs, clean): EXIT=0, elapsed=43.04s
+  - ABGame.Spec: 1.2s (2 pre-existing deprecation warnings: `if_neg`, `if_false`)
+  - ABGame.Checker: 1.3s (1 pre-existing deprecation warning: `if_neg`)
+  - ABGame.Symmetry: 1.3s (0 warnings)
+  - ABGame.TreeFile: 1.3s (0 warnings)
+  - ABGame.FastOps: 1.9s (0 warnings)
+  - ABGame.Capacity: 5.0s (0 warnings)
+  - ABGame.AB55: 8.9s (0 warnings)
+  - ABGame.AB56: 8.9s (0 warnings)
+  - ABGame.AB57: 9.1s (0 warnings)
+  - ABGame: 6.8s (0 warnings)
+- `lake build ABGame.Tests` (20 jobs): EXIT=0, elapsed=14.53s (0 warnings in Tests.lean)
+- Scan for `\b(sorry|admit|axiom)\b` across `ABGame.lean` and `ABGame/*.lean`: 0 matches
+
+## Pure-Kernel Soundness Theorems (arbitrary p <= c, no native_decide)
+- `ABGame.fileUpperCheckFast_sound`
+  axioms: [propext, Classical.choice, Quot.sound]
+- `ABGame.refutable_three_of_gt_cap3WithReps`
+  axioms: [propext, Classical.choice, Quot.sound]
+- `ABGame.refutable_four_of_gt_cap4WithReps`
+  axioms: [propext, Classical.choice, Quot.sound]
+- `ABGame.checkRefutableTwoM_sound`
+  axioms: [propext, Classical.choice, Quot.sound]
+- `ABGame.checkRefutableThreeM_sound`
+  axioms: [propext, Classical.choice, Quot.sound]
+- `ABGame.checkK4Refutation_sound` (k = 4 / m2, m3 -> Lower p c 5)
+  axioms: [propext, Classical.choice, Quot.sound]
+- `ABGame.checkK5Refutation_sound` (k = 5 / m2, m3, M(4) -> Lower p c 6)
+  axioms: [propext, Classical.choice, Quot.sound]
+
+## Certificate Instantiations (uses native_decide for evaluation)
+- `ABGame.AB55.upper55 : Upper 5 5 6` (from ab5/out/strategy_5_5.txt)
+  axioms: [propext, Classical.choice, Quot.sound, upper55._native.native_decide.ax_1_1]
+- `ABGame.AB55.lower55 : Lower 5 5 5` (from ab5/out/refutation_5_5_1A4B_k4.cert)
+  axioms: [propext, Classical.choice, Quot.sound, lower55._native.native_decide.ax_1_1]
+- `ABGame.AB55.ab55_eq : AB 5 5 = 6`
+  axioms: [propext, Classical.choice, Quot.sound, lower55._native.native_decide.ax_1_1, upper55._native.native_decide.ax_1_1]
+- `ABGame.AB56.upper56 : Upper 5 6 6` (from ab5/out/strategy_5_6.txt)
+  axioms: [propext, Classical.choice, Quot.sound, upper56._native.native_decide.ax_1_1]
+- `ABGame.AB56.lower56 : Lower 5 6 5` (from ab5/out/refutation_5_6_0A4B_k4.cert)
+  axioms: [propext, Classical.choice, Quot.sound, lower56._native.native_decide.ax_1_1]
+- `ABGame.AB56.ab56_eq : AB 5 6 = 6`
+  axioms: [propext, Classical.choice, Quot.sound, lower56._native.native_decide.ax_1_1, upper56._native.native_decide.ax_1_1]
+- `ABGame.AB57.upper57 : Upper 5 7 6` (from ab5/out/strategy_5_7.txt)
+  axioms: [propext, Classical.choice, Quot.sound, upper57._native.native_decide.ax_1_1]
+- `ABGame.AB57.lower57 : Lower 5 7 5` (from ab5/out/refutation_5_7_0A3B_k4.cert)
+  axioms: [propext, Classical.choice, Quot.sound, lower57._native.native_decide.ax_1_1]
+- `ABGame.AB57.ab57_eq : AB 5 7 = 6`
+  axioms: [propext, Classical.choice, Quot.sound, lower57._native.native_decide.ax_1_1, upper57._native.native_decide.ax_1_1]
+- `ABGame.Tests.ab17 : AB 1 7 = 7` (end-to-end k = 5 / M(4) test; plus N/S/D k = 5 witness tests)
+  axioms: [propext, Classical.choice, Quot.sound, lower17_cap4._native.native_decide.ax_1_1]
+
+## Notes on AB(5, 10)
+- `AB(5, 10)` (`ab5/out/strategy_5_10.txt` + `ab5/out/refutation_5_10_0A2B_k5.cert`, 30,240 codes, 81,075 G3 witnesses) exceeded the 60s single-threaded `native_decide` test threshold and was not added to the default `lake build` target. `checkK5Refutation_sound` is proved purely in the Lean kernel for arbitrary `p <= c` and verified end-to-end on all witness kinds (`M(4)`, `N`, `S`, `D`) in `ABGame.Tests`.

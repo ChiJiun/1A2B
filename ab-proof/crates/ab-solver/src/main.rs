@@ -15,7 +15,31 @@ use std::time::Instant;
 fn usage() {
     eprintln!("Usage:");
     eprintln!("  ab-solver inspect --p <P> --c <C> [--threads <T>]");
-    eprintln!("  ab-solver solve --p <P> --c <C> [--threads <T>] [--out-dir <DIR>] [--depth <D>] [--mode exact|upper|lower] [--leaf-depth 2|3] [--upper-beam <K>] [--quiet]");
+    eprintln!("  ab-solver solve --p <P> --c <C> [--threads <T>] [--out-dir <DIR>] [--depth <D>] [--mode exact|upper|lower] [--leaf-depth 2|3]");
+    eprintln!("                  [--upper-beam <K>] [--beam-d5 <K5>] [--beam-d4 <K4>] [--beam-d3 <K3>]");
+    eprintln!("                  [--score minimax|ratio|entropy|hybrid|worst-w|mix|cubic]");
+    eprintln!("                  [--only-r1 <FB>] [--only-g2 <code_csv>] [--par-mode g2|r2|d5] [--max-g2 <K>] [--timeout-secs <S>] [--quiet]");
+}
+
+fn parse_code_csv(game: &Game, s: &str) -> Result<u32, String> {
+    let parts: Vec<&str> = s.trim().split(',').collect();
+    if parts.len() != game.p {
+        return Err(format!("code '{}' does not have length {}", s, game.p));
+    }
+    let mut syms = Vec::with_capacity(game.p);
+    let mut used = vec![false; game.c];
+    for part in parts {
+        let v: usize = part
+            .trim()
+            .parse()
+            .map_err(|_| format!("invalid symbol '{}' in code '{}'", part, s))?;
+        if v >= game.c || used[v] {
+            return Err(format!("invalid or duplicate symbol {} in code '{}'", v, s));
+        }
+        used[v] = true;
+        syms.push(v as u8);
+    }
+    Ok(game.code_to_id(&syms))
 }
 
 fn parse_arg(args: &[String], flag: &str) -> Option<String> {
@@ -97,18 +121,39 @@ fn cmd_inspect(p: usize, c: usize, threads: usize) {
     );
 }
 
-fn cmd_solve(
+struct SolveCliOpts {
     p: usize,
     c: usize,
     threads: usize,
     out_dir: PathBuf,
     target_depth: Option<usize>,
-    mode: &str,
+    mode: String,
     leaf_depth: usize,
     upper_beam: usize,
+    beam_d5: Option<usize>,
+    beam_d4: Option<usize>,
+    beam_d3: Option<usize>,
+    upper_score_mode: u8,
+    only_r1: Option<String>,
+    only_g2: Option<String>,
+    par_mode: u8,
+    max_g2: usize,
+    timeout_secs: Option<f64>,
     verbose: bool,
-    raw_cmd: &str,
-) {
+    raw_cmd: String,
+}
+
+fn cmd_solve(opts: SolveCliOpts) {
+    let p = opts.p;
+    let c = opts.c;
+    let threads = opts.threads;
+    let out_dir = opts.out_dir;
+    let target_depth = opts.target_depth;
+    let mode = opts.mode.as_str();
+    let leaf_depth = opts.leaf_depth;
+    let verbose = opts.verbose;
+    let raw_cmd = opts.raw_cmd.as_str();
+
     fs::create_dir_all(&out_dir).expect("failed to create out_dir");
 
     let t_total = Instant::now();
@@ -132,6 +177,21 @@ fn cmd_solve(
         );
     }
 
+    let only_r1_idx: Option<(String, usize)> = opts.only_r1.as_ref().map(|s| {
+        let idx = game
+            .parse_feedback(s)
+            .unwrap_or_else(|| panic!("invalid --only-r1 feedback '{}' for AB({},{})", s, p, c));
+        if idx == game.terminal_fb_idx {
+            panic!("--only-r1 must be a non-terminal feedback, got '{}'", s);
+        }
+        (game.feedbacks[idx].to_string(), idx)
+    });
+
+    let only_g2_id: Option<u32> = opts.only_g2.as_ref().map(|s| {
+        parse_code_csv(&game, s)
+            .unwrap_or_else(|e| panic!("invalid --only-g2 '{}': {}", s, e))
+    });
+
     // Determine initial sound capacity lower bound: smallest d where N <= cap.upper_bound(d, &[])
     let mut initial_lb = 1usize;
     while game.num_codes > cap.upper_bound(initial_lb, &[]) {
@@ -140,6 +200,7 @@ fn cmd_solve(
 
     let mut proven_lb: usize = initial_lb;
     let mut proven_ub: Option<usize> = None;
+    let mut branch_ub: Option<usize> = None;
     let mut strat_cert_path: Option<String> = None;
     let mut strat_cert_sha: Option<String> = None;
     let mut strat_nodes: usize = 0;
@@ -147,13 +208,36 @@ fn cmd_solve(
     let mut refute_cert_sha: Option<String> = None;
     let mut refute_nodes: usize = 0;
 
+    let is_heuristic = opts.upper_beam > 0
+        || opts.beam_d5.unwrap_or(0) > 0
+        || opts.beam_d4.unwrap_or(0) > 0
+        || opts.beam_d3.unwrap_or(0) > 0
+        || opts.max_g2 > 0
+        || opts.only_g2.is_some()
+        || opts.timeout_secs.is_some();
+
+    if mode != "upper" && (is_heuristic || only_r1_idx.is_some()) {
+        eprintln!(
+            "Error: upper-only/heuristic flags (--upper-beam, --beam-d*, --only-r1, --only-g2, --max-g2, --timeout-secs) are only allowed with --mode upper"
+        );
+        std::process::exit(1);
+    }
+
     let solver = ExactSolver::new(
         &game,
         &cap,
         SolverConfig {
             num_threads: threads,
             refute_leaf_depth: leaf_depth,
-            upper_beam,
+            upper_beam: opts.upper_beam,
+            beam_d5: opts.beam_d5,
+            beam_d4: opts.beam_d4,
+            beam_d3: opts.beam_d3,
+            upper_score_mode: opts.upper_score_mode,
+            par_mode: opts.par_mode,
+            max_g2: opts.max_g2,
+            only_g2: only_g2_id,
+            timeout_secs: opts.timeout_secs,
             verbose,
         },
     );
@@ -165,7 +249,42 @@ fn cmd_solve(
         "upper" => {
             let d = target_depth.unwrap_or(initial_lb);
             let t0 = Instant::now();
-            if let Some(root) = solver.solve_upper(d) {
+            if let Some((ref fb_str, r1_idx)) = only_r1_idx {
+                if let Some(branch_root) = solver.solve_upper_r1(d, r1_idx) {
+                    upper_secs = t0.elapsed().as_secs_f64();
+                    let path = out_dir.join(format!("branch_r1_{}_d{}.strategy.cert", fb_str, d));
+                    let (nodes, sha) = write_strategy_cert(&game, d - 1, &branch_root, &path)
+                        .expect("write branch strategy cert");
+                    branch_ub = Some(d);
+                    strat_nodes = nodes;
+                    strat_cert_path = Some(path.display().to_string());
+                    strat_cert_sha = Some(sha);
+                    println!(
+                        "BRANCH PROVEN: AB({},{}) r1={} <= {} (subtree depth={}, {} nodes, g2={}, {:.3}s)",
+                        p,
+                        c,
+                        fb_str,
+                        d,
+                        d - 1,
+                        nodes,
+                        game.format_code(branch_root.guess),
+                        upper_secs
+                    );
+                } else {
+                    upper_secs = t0.elapsed().as_secs_f64();
+                    if is_heuristic {
+                        println!(
+                            "BRANCH NOT FOUND (heuristic/budgeted): AB({},{}) r1={} d={} ({:.3}s)",
+                            p, c, fb_str, d, upper_secs
+                        );
+                    } else {
+                        println!(
+                            "BRANCH IMPOSSIBLE (exact): AB({},{}) r1={} d={} ({:.3}s)",
+                            p, c, fb_str, d, upper_secs
+                        );
+                    }
+                }
+            } else if let Some(root) = solver.solve_upper(d) {
                 upper_secs = t0.elapsed().as_secs_f64();
                 let path = out_dir.join(format!("ab_{}_{}_upper_d{}.strategy.cert", p, c, d));
                 let (nodes, sha) =
@@ -177,7 +296,14 @@ fn cmd_solve(
                 println!("UPPER BOUND PROVEN: AB({},{}) <= {} ({} nodes, {:.3}s)", p, c, d, nodes, upper_secs);
             } else {
                 upper_secs = t0.elapsed().as_secs_f64();
-                println!("UPPER BOUND FAILED: AB({},{}) > {} ({:.3}s)", p, c, d, upper_secs);
+                if is_heuristic {
+                    println!(
+                        "UPPER BOUND NOT FOUND (heuristic/budgeted): AB({},{}) d={} ({:.3}s)",
+                        p, c, d, upper_secs
+                    );
+                } else {
+                    println!("UPPER BOUND FAILED: AB({},{}) > {} ({:.3}s)", p, c, d, upper_secs);
+                }
             }
         }
         "lower" => {
@@ -369,7 +495,14 @@ fn cmd_solve(
     };
 
     let meta_name = match mode {
-        "upper" => format!("ab_{}_{}_upper_d{}_meta.json", p, c, target_depth.unwrap_or(initial_lb)),
+        "upper" => {
+            let d = target_depth.unwrap_or(initial_lb);
+            if let Some((ref fb_str, _)) = only_r1_idx {
+                format!("branch_r1_{}_d{}_meta.json", fb_str, d)
+            } else {
+                format!("ab_{}_{}_upper_d{}_meta.json", p, c, d)
+            }
+        }
         "lower" => format!("ab_{}_{}_lower_d{}_meta.json", p, c, target_depth.unwrap_or(initial_lb.saturating_sub(1))),
         _ => format!("ab_{}_{}_meta.json", p, c),
     };
@@ -387,6 +520,8 @@ fn cmd_solve(
   "lower_bound": {},
   "upper_bound": {},
   "exact_value": {},
+  "branch_r1": {},
+  "branch_upper_bound": {},
   "cap_table": {{
     "cap2_global": {},
     "cap3_global": {},
@@ -439,6 +574,10 @@ fn cmd_solve(
             .map(|x| x.to_string())
             .unwrap_or_else(|| "null".to_string()),
         exact_val
+            .map(|x| x.to_string())
+            .unwrap_or_else(|| "null".to_string()),
+        json_opt_str(&only_r1_idx.as_ref().map(|(s, _)| s.clone())),
+        branch_ub
             .map(|x| x.to_string())
             .unwrap_or_else(|| "null".to_string()),
         cap.cap2_global,
@@ -548,19 +687,72 @@ fn main() {
             let upper_beam: usize = parse_arg(&args, "--upper-beam")
                 .map(|s| s.parse().expect("invalid --upper-beam"))
                 .unwrap_or(0);
+            let beam_d5: Option<usize> = parse_arg(&args, "--beam-d5")
+                .map(|s| s.parse().expect("invalid --beam-d5"));
+            let beam_d4: Option<usize> = parse_arg(&args, "--beam-d4")
+                .map(|s| s.parse().expect("invalid --beam-d4"));
+            let beam_d3: Option<usize> = parse_arg(&args, "--beam-d3")
+                .map(|s| s.parse().expect("invalid --beam-d3"));
+            let upper_score_mode: u8 = match parse_arg(&args, "--score").as_deref() {
+                None | Some("minimax") => 0,
+                Some("ratio") => 1,
+                Some("entropy") => 2,
+                Some("hybrid") => 3,
+                Some("worst-w") => 4,
+                Some("mix") => 5,
+                Some("cubic") => 6,
+                Some(other) => {
+                    eprintln!(
+                        "Unknown --score '{}'; expected one of: minimax, ratio, entropy, hybrid, worst-w, mix, cubic",
+                        other
+                    );
+                    std::process::exit(1);
+                }
+            };
+            let only_r1 = parse_arg(&args, "--only-r1");
+            let only_g2 = parse_arg(&args, "--only-g2");
+            let par_mode: u8 = match parse_arg(&args, "--par-mode").as_deref() {
+                None | Some("g2") => 0,
+                Some("r2") => 1,
+                Some("d5") => 2,
+                Some(other) => {
+                    eprintln!("Unknown --par-mode '{}'; expected one of: g2, r2, d5", other);
+                    std::process::exit(1);
+                }
+            };
+            let max_g2: usize = parse_arg(&args, "--max-g2")
+                .map(|s| s.parse().expect("invalid --max-g2"))
+                .unwrap_or(0);
+            let timeout_secs: Option<f64> = parse_arg(&args, "--timeout-secs").map(|s| {
+                let v: f64 = s.parse().expect("invalid --timeout-secs");
+                if !v.is_finite() || v < 0.0 {
+                    eprintln!("Invalid --timeout-secs '{}': must be finite and >= 0", s);
+                    std::process::exit(1);
+                }
+                v
+            });
             let verbose = !has_flag(&args, "--quiet");
-            cmd_solve(
+            cmd_solve(SolveCliOpts {
                 p,
                 c,
                 threads,
                 out_dir,
                 target_depth,
-                &mode,
+                mode,
                 leaf_depth,
                 upper_beam,
+                beam_d5,
+                beam_d4,
+                beam_d3,
+                upper_score_mode,
+                only_r1,
+                only_g2,
+                par_mode,
+                max_g2,
+                timeout_secs,
                 verbose,
-                &raw_cmd,
-            );
+                raw_cmd,
+            });
         }
         _ => {
             usage();

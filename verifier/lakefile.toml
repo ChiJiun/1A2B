@@ -1,6 +1,7 @@
 name = "ab_verifier"
 version = "0.1.0"
 defaultTargets = ["ABGame"]
+precompileModules = true
 
 [[lean_lib]]
 name = "ABGame"

@@ -1,0 +1,1 @@
+VERIFIED UPPER BOUND: AB(5,10) <= 7 | worst_case=7 | secrets=30240 | nodes=32929 (used=32929) | avg=5.9317 | hist=[1, 4, 24, 826, 6830, 16044, 6511] | time=0.361s | sha256=a902c96b2355f4a968aa5da6d859ce0d5e0320b9415ffe8c21e4ad892102d705

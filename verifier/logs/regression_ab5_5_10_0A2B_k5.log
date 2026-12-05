@@ -1,0 +1,19 @@
+Recomputed |feedback| = 20, capacity(4) = 2226
+First bucket = 7800, second-guess orbits = 36, remaining = 5
+Checked second guess rank 3507 (0 endgame checks)
+Checked second guess rank 3171 (0 endgame checks)
+Checked second guess rank 4473 (0 endgame checks)
+Checked second guess rank 483 (0 endgame checks)
+Checked second guess rank 4564 (0 endgame checks)
+Checked second guess rank 3500 (0 endgame checks)
+Checked second guess rank 3080 (0 endgame checks)
+Checked second guess rank 3416 (0 endgame checks)
+Checked second guess rank 3374 (0 endgame checks)
+Checked second guess rank 147 (0 endgame checks)
+Checked second guess rank 476 (0 endgame checks)
+Checked second guess rank 392 (0 endgame checks)
+Checked second guess rank 3067 (0 endgame checks)
+Checked second guess rank 3403 (0 endgame checks)
+Checked second guess rank 350 (0 endgame checks)
+Checked second guess rank 1540 (0 endgame checks)
+LOWER VERIFIED - 6 guesses impossible (remaining=5), 20 omitted second-guess orbits, 81075 capacity witnesses, 0 no-split witnesses, 0 endgame witnesses

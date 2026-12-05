@@ -1,0 +1,21 @@
+CMD: C:\Users\USER\anaconda3\python.exe D:\Code\GitHub Desktop\1A2B\ab-independent-verifier\check_abproof_spec.py verify-lower D:\Code\GitHub Desktop\1A2B\ab-proof\results\comparative\ab_3_8_lower_d5.refute.cert
+EXIT_CODE: 0
+--- STDOUT ---
+STATUS: VERIFIED
+  mode: verify-lower
+  file: D:\Code\GitHub Desktop\1A2B\ab-proof\results\comparative\ab_3_8_lower_d5.refute.cert
+  sha256: f4919090eef37421109b0a8c714ed122d1c06e8ef4d04c9376cfeaf451dc3c42
+  p: 3
+  c: 8
+  depth: 5
+  root: 3
+  nodes: 4
+  rule_counts: {'CAP': 1, 'BASE3': 1, 'BRANCH': 2}
+  visit_counts: {'BASE0': 0, 'BASE1': 0, 'BASE2': 0, 'BASE3': 4, 'CAP': 6, 'BRANCH': 2, 'ISO': 0}
+  total_branch_items: 11
+  base3_skipped: 0
+  shared_branch_nodes: {}
+  unreachable_nodes: 0
+  cap_summary: {'N': 336, 'cap2_X': 9, 'cap3_X': 51, 'cap4_X': 194, 'cap5_ub_X': 336, 'cap_elapsed_s': 0.0359}
+  elapsed_s: 0.0587
+--- STDERR ---

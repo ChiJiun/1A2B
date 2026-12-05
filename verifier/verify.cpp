@@ -46,7 +46,8 @@ int response(const std::string& text) {
             "invalid response: " + text);
     const int exact = number(text.substr(0, a));
     const int misplaced = number(text.substr(a + 1, text.size() - a - 2));
-    require(exact <= p && misplaced <= p - exact, "response out of range: " + text);
+    require(exact <= p && misplaced <= p - exact && !(exact == p - 1 && misplaced == 1),
+            "response out of range: " + text);
     return exact * (p + 1) + misplaced;
 }
 
@@ -113,7 +114,15 @@ struct Game {
     int parseCode(const std::string& token) const {
         std::vector<int> symbols;
         if (token.find(',') == std::string::npos) {
-            for (const char digit : token) symbols.push_back(number(std::string(1, digit)));
+            for (const char ch : token) {
+                if (ch >= '1' && ch <= '9') {
+                    symbols.push_back(ch - '0');
+                } else if (ch >= 'A' && ch <= 'Z') {
+                    symbols.push_back(10 + (ch - 'A'));
+                } else {
+                    throw std::runtime_error(std::string("invalid symbol character: ") + ch);
+                }
+            }
         } else {
             std::istringstream stream(token);
             require(token.back() != ',', "trailing comma in guess");
@@ -428,7 +437,7 @@ bool impossibleInThree(const Game& game, const State& state, const Counts& capTw
 struct Witness {
     int guess;
     int reply;
-    bool capacityOnly;
+    char kind; // 'S' (capacity), 'N' (no-split), 'D' (exhaustive endgame)
 };
 
 struct Block {
@@ -452,23 +461,26 @@ std::vector<Block> parseLower(const Game& game, const std::string& filename) {
             blocks.push_back({game.parseCode(tokens[1]), reply, {}});
             open = true;
         } else if (tokens[0] == "END") {
-            require(open && tokens.size() == 4 && tokens[3] == "REFUTED", "invalid END record");
+            require(open && tokens.size() == 4, "invalid END record");
             require(game.parseCode(tokens[1]) == blocks.back().guess &&
                     response(tokens[2]) == blocks.back().reply, "END does not match G2");
+            if (tokens[3] != "REFUTED") blocks.pop_back();
             open = false;
         } else {
-            require(open && tokens.size() == 3 && (tokens[2] == "S" || tokens[2] == "D"),
+            require(open && tokens.size() == 3 &&
+                    (tokens[2] == "S" || tokens[2] == "N" || tokens[2] == "D"),
                     "invalid G3 witness");
             const int reply = response(tokens[1]);
             require(reply != win, "G3 witness must be nonwinning");
-            blocks.back().witnesses.push_back({game.parseCode(tokens[0]), reply, tokens[2] == "S"});
+            blocks.back().witnesses.push_back({game.parseCode(tokens[0]), reply, tokens[2][0]});
         }
     }
     require(!open && stream.eof(), "incomplete refutation");
     return blocks;
 }
 
-void checkLower(Game& game, const std::string& filename, int firstReply) {
+void checkLower(Game& game, const std::string& filename, int firstReply, int remaining) {
+    require(remaining == 4 || remaining == 5, "supported remaining depths are 4 or 5");
     require(firstReply != win, "first witness must be nonwinning");
     const auto blocks = parseLower(game, filename);
     game.buildTable();
@@ -478,14 +490,16 @@ void checkLower(Game& game, const std::string& filename, int firstReply) {
     const State first = game.bucket(game.all, 0, firstReply);
     require(!first.empty(), "first witness has no compatible secret");
     std::cout << "First bucket = " << first.size() << ", second-guess orbits = " << reps.size()
-              << std::endl;
+              << ", remaining = " << remaining << std::endl;
 
     std::vector<bool> covered2(game.all.size());
     int sizeWitnesses = 0;
+    int noSplitWitnesses = 0;
     int deepWitnesses = 0;
     for (const auto& block : blocks) {
         require(!covered2[block.guess], "duplicate second-guess orbit");
         const State second = game.bucket(first, block.guess, block.reply);
+        require(!second.empty(), "second-guess bucket is empty");
         std::vector<Action> stabilizer;
         for (const auto& action : group) {
             if (transform(game, action, block.guess) == block.guess) stabilizer.push_back(action);
@@ -493,14 +507,19 @@ void checkLower(Game& game, const std::string& filename, int firstReply) {
 
         std::vector<bool> covered3(game.all.size());
         std::vector<State> deepChecks;
-        for (const auto& [guess, reply, capacityOnly] : block.witnesses) {
+        for (const auto& [guess, reply, kind] : block.witnesses) {
             require(!covered3[guess], "duplicate third-guess orbit");
             cover(game, stabilizer, guess, covered3);
             State third = game.bucket(second, guess, reply);
-            if (capacityOnly) {
-                require(static_cast<int>(third.size()) > cap.three[reply],
+            if (kind == 'S') {
+                const int capLimit = (remaining == 5) ? cap.three[reply] : cap.two[reply];
+                require(static_cast<int>(third.size()) > capLimit,
                         "third-guess bucket does not exceed its recomputed capacity");
                 ++sizeWitnesses;
+            } else if (kind == 'N') {
+                require(reply != win && third.size() == second.size(),
+                        "N witness must not split the second-guess bucket");
+                ++noSplitWitnesses;
             } else {
                 deepChecks.push_back(std::move(third));
             }
@@ -510,9 +529,16 @@ void checkLower(Game& game, const std::string& filename, int firstReply) {
         int failures = 0;
         #pragma omp parallel for schedule(dynamic, 8) reduction(+:failures)
         for (int i = 0; i < static_cast<int>(deepChecks.size()); ++i) {
-            failures += !impossibleInThree(game, deepChecks[i], cap.two);
+            if (remaining == 5) {
+                failures += !impossibleInThree(game, deepChecks[i], cap.two);
+            } else {
+                failures += separates(game, deepChecks[i]);
+            }
         }
-        require(failures == 0, "a purported losing third-guess bucket can be solved in three");
+        require(failures == 0,
+                remaining == 5
+                    ? "a purported losing third-guess bucket can be solved in three"
+                    : "a purported losing third-guess bucket can be solved in two");
         deepWitnesses += static_cast<int>(deepChecks.size());
         cover(game, group, block.guess, covered2);
         std::cout << "Checked second guess rank " << block.guess
@@ -522,18 +548,26 @@ void checkLower(Game& game, const std::string& filename, int firstReply) {
     for (int guess : reps) {
         if (covered2[guess]) continue;
         const auto cells = game.partition(first, guess);
-        bool oversized = false;
+        bool justified = false;
         for (int r = 0; r < responses; ++r) {
-            if (r != win && static_cast<int>(cells[r].size()) > cap.four) oversized = true;
+            if (r == win) continue;
+            const int capLimit = (remaining == 5) ? cap.four : cap.three[r];
+            if (static_cast<int>(cells[r].size()) > capLimit ||
+                cells[r].size() == first.size()) {
+                justified = true;
+                break;
+            }
         }
-        require(oversized, "uncovered second guess rank " + std::to_string(guess));
+        require(justified, "uncovered second guess rank " + std::to_string(guess));
         cover(game, group, guess, covered2);
         ++omitted;
     }
     require(std::all_of(covered2.begin(), covered2.end(), [](bool seen) { return seen; }), "uncovered second guess");
-    std::cout << "LOWER VERIFIED - six guesses impossible, " << omitted
-              << " capacity-covered second-guess orbits, " << sizeWitnesses
-              << " capacity witnesses, " << deepWitnesses << " endgame witnesses\n";
+    std::cout << "LOWER VERIFIED - " << (remaining + 1) << " guesses impossible (remaining="
+              << remaining << "), " << omitted
+              << " omitted second-guess orbits, " << sizeWitnesses
+              << " capacity witnesses, " << noSplitWitnesses
+              << " no-split witnesses, " << deepWitnesses << " endgame witnesses\n";
 }
 
 } // namespace
@@ -541,15 +575,16 @@ void checkLower(Game& game, const std::string& filename, int firstReply) {
 int main(int argc, char** argv) {
     try {
         require(argc >= 3,
-                "usage: abverify count C | upper C TREE DEPTH | lower C REFUTATION FIRST_REPLY | refute C TABLE DEPTH");
+                "usage: abverify count C | upper C TREE DEPTH | lower C REFUTATION FIRST_REPLY [REMAINING] | refute C TABLE DEPTH");
         const std::string mode = argv[1];
         Game game(number(argv[2]));
         if (mode == "count" && argc == 3) {
             std::cout << "P(" << game.c << ",5) = " << game.codes.size() << '\n';
         } else if (mode == "upper" && argc == 5) {
             checkUpper(game, argv[3], number(argv[4]));
-        } else if (mode == "lower" && argc == 5) {
-            checkLower(game, argv[3], response(argv[4]));
+        } else if (mode == "lower" && (argc == 5 || argc == 6)) {
+            const int remaining = (argc == 6) ? number(argv[5]) : 5;
+            checkLower(game, argv[3], response(argv[4]), remaining);
         } else if (mode == "refute" && argc == 5) {
             checkExplicitRefutation(game, argv[3], number(argv[4]));
         } else {
