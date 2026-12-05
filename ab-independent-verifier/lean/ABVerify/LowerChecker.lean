@@ -470,6 +470,78 @@ theorem mem_contextualCandidateSet_append_iff_filterBucket {p c : Nat}
   · rintro ⟨hmem, hne, hfb⟩
     exact ⟨mem_contextualCandidateSet_iff.mp hmem, hfb⟩
 
+/-- A symmetry fixing a history preserves which secrets are compatible with it. -/
+theorem compatibleWithHistory_applySym_iff_of_fixedHistory {p c : Nat}
+    (γ : GameSym p c) {h : History p c} {s : Code p c}
+    (hfixed : mapHistorySym γ h = h) :
+    compatibleWithHistory h (applySym γ s) ↔ compatibleWithHistory h s := by
+  constructor
+  · intro hcompat e he
+    have hmem : (applySym γ e.1, e.2) ∈ h := by
+      rw [← hfixed]
+      exact List.mem_map.mpr ⟨e, he, rfl⟩
+    have hfb := hcompat (applySym γ e.1, e.2) hmem
+    rw [feedback_applySym] at hfb
+    exact hfb
+  · intro hcompat e he
+    have heMap : e ∈ mapHistorySym γ h := by
+      rw [hfixed]
+      exact he
+    rcases List.mem_map.mp heMap with ⟨entry, hentry, heq⟩
+    cases entry with
+    | mk ge sc =>
+      have hfb := hcompat (ge, sc) hentry
+      have hfbSym := feedback_applySym γ ge s
+      rw [hfb] at hfbSym
+      cases heq
+      exact hfbSym
+
+/-- Compatibility is preserved when both the history and secret are transformed. -/
+theorem compatibleWithHistory_mapHistorySym_applySym_iff {p c : Nat}
+    (γ : GameSym p c) {h : History p c} {s : Code p c} :
+    compatibleWithHistory (mapHistorySym γ h) (applySym γ s) ↔
+      compatibleWithHistory h s := by
+  constructor
+  · intro hcompat e he
+    have hmem : (applySym γ e.1, e.2) ∈ mapHistorySym γ h :=
+      List.mem_map.mpr ⟨e, he, rfl⟩
+    have hfb := hcompat (applySym γ e.1, e.2) hmem
+    simpa only [feedback_applySym] using hfb
+  · intro hcompat e he
+    rcases List.mem_map.mp he with ⟨entry, hentry, heq⟩
+    cases entry with
+    | mk ge sc =>
+      have hfb := hcompat (ge, sc) hentry
+      have hfbSym : feedback (applySym γ ge) (applySym γ s) = sc := by
+        rw [feedback_applySym, hfb]
+      subst e
+      exact hfbSym
+
+/-- The executable compatibility test is unchanged by transforming both inputs. -/
+theorem historyCompatibleB_mapHistorySym_applySym {p c : Nat}
+    (γ : GameSym p c) {h : History p c} {s : Code p c} :
+    historyCompatibleB (mapHistorySym γ h) (applySym γ s) = historyCompatibleB h s := by
+  have hiff :
+      historyCompatibleB (mapHistorySym γ h) (applySym γ s) = true ↔
+        historyCompatibleB h s = true := by
+    simpa only [historyCompatibleB_eq_true_iff] using
+      (compatibleWithHistory_mapHistorySym_applySym_iff γ (h := h) (s := s))
+  cases hl : historyCompatibleB (mapHistorySym γ h) (applySym γ s) with
+  | false =>
+    cases hr : historyCompatibleB h s with
+    | false => rfl
+    | true =>
+      have hbad := hiff.mpr hr
+      rw [hl] at hbad
+      cases hbad
+  | true =>
+    cases hr : historyCompatibleB h s with
+    | false =>
+      have hbad := hiff.mp hl
+      rw [hr] at hbad
+      cases hbad
+    | true => rfl
+
 /-- Monotonicity of a sum over a list under a pointwise bound. -/
 theorem sumMap_le_of_pointwise {β : Type} (f g : β → Nat) (bs : List β)
     (hle : ∀ b ∈ bs, f b ≤ g b) :
@@ -723,6 +795,133 @@ theorem contextualResponsePossibleB_eq_true_iff {p c : Nat} {h : History p c}
 def contextualResponseScores {p c : Nat} (h : History p c) (g : Code p c) : List Score :=
   filterTrue (contextualResponsePossibleB h g) (validNonWinScores p c)
 
+/-- A symmetry fixing the history preserves the set of possible responses to a guess. -/
+theorem contextualResponsePossibleB_applySym_of_fixedHistory {p c : Nat}
+    (γ : GameSym p c) {h : History p c} {g : Code p c} {sc : Score}
+    (hfixed : mapHistorySym γ h = h) :
+    contextualResponsePossibleB h (applySym γ g) sc = contextualResponsePossibleB h g sc := by
+  have hiff :
+      contextualResponsePossibleB h (applySym γ g) sc = true ↔
+        contextualResponsePossibleB h g sc = true := by
+    simp only [contextualResponsePossibleB_eq_true_iff]
+    constructor
+    · rintro ⟨s, _, hcompat, hne, hfb⟩
+      refine ⟨applySym γ.symm s, mem_allCodes _, ?_, ?_, ?_⟩
+      · exact (compatibleWithHistory_applySym_iff_of_fixedHistory γ
+          (hfixed := hfixed) (s := applySym γ.symm s)).mp
+          (by simpa only [applySym_symm_right] using hcompat)
+      · intro he
+        apply hne
+        have he' := congrArg (applySym γ) he
+        simpa only [applySym_symm_right] using he'
+      · have hfbSym : feedback (applySym γ g) s =
+            feedback g (applySym γ.symm s) := by
+          simpa only [applySym_symm_right] using
+            (feedback_applySym γ g (applySym γ.symm s))
+        exact hfbSym.symm.trans hfb
+    · rintro ⟨s, _, hcompat, hne, hfb⟩
+      refine ⟨applySym γ s, mem_allCodes _, ?_, ?_, ?_⟩
+      · exact (compatibleWithHistory_applySym_iff_of_fixedHistory γ
+          (hfixed := hfixed) (s := s)).mpr hcompat
+      · intro he
+        exact hne (applySym_inj γ he)
+      · calc
+          feedback (applySym γ g) (applySym γ s) = feedback g s :=
+            feedback_applySym γ g s
+          _ = sc := hfb
+  cases hleft : contextualResponsePossibleB h (applySym γ g) sc with
+  | false =>
+    cases hright : contextualResponsePossibleB h g sc with
+    | false => rfl
+    | true =>
+      have hbad := hiff.mpr hright
+      rw [hleft] at hbad
+      cases hbad
+  | true =>
+    cases hright : contextualResponsePossibleB h g sc with
+    | false =>
+      have hbad := hiff.mp hleft
+      rw [hright] at hbad
+      cases hbad
+    | true => rfl
+
+/-- The complete ordered list of possible nonterminal responses is invariant under such a symmetry. -/
+theorem contextualResponseScores_applySym_of_fixedHistory {p c : Nat}
+    (γ : GameSym p c) {h : History p c} {g : Code p c}
+    (hfixed : mapHistorySym γ h = h) :
+    contextualResponseScores h (applySym γ g) = contextualResponseScores h g := by
+  unfold contextualResponseScores
+  induction validNonWinScores p c with
+  | nil => rfl
+  | cons sc scores ih =>
+    simp only [filterTrue]
+    rw [contextualResponsePossibleB_applySym_of_fixedHistory γ
+      (hfixed := hfixed) (g := g) (sc := sc)]
+    exact congrArg (fun xs => if contextualResponsePossibleB h g sc then sc :: xs else xs) ih
+
+/-- A response is possible exactly when its symmetry-transformed response is possible. -/
+theorem contextualResponsePossibleB_mapHistorySym_applySym {p c : Nat}
+    (γ : GameSym p c) {h : History p c} {g : Code p c} {sc : Score} :
+    contextualResponsePossibleB (mapHistorySym γ h) (applySym γ g) sc =
+      contextualResponsePossibleB h g sc := by
+  have hiff :
+      contextualResponsePossibleB (mapHistorySym γ h) (applySym γ g) sc = true ↔
+        contextualResponsePossibleB h g sc = true := by
+    simp only [contextualResponsePossibleB_eq_true_iff]
+    constructor
+    · rintro ⟨s, _, hcompat, hne, hfb⟩
+      refine ⟨applySym γ.symm s, mem_allCodes _, ?_, ?_, ?_⟩
+      · exact (compatibleWithHistory_mapHistorySym_applySym_iff γ
+          (h := h) (s := applySym γ.symm s)).mp
+          (by simpa only [applySym_symm_right] using hcompat)
+      · intro he
+        apply hne
+        have he' := congrArg (applySym γ) he
+        simpa only [applySym_symm_right] using he'
+      · have hfbSym : feedback (applySym γ g) s =
+            feedback g (applySym γ.symm s) := by
+          simpa only [applySym_symm_right] using
+            (feedback_applySym γ g (applySym γ.symm s))
+        exact hfbSym.symm.trans hfb
+    · rintro ⟨s, _, hcompat, hne, hfb⟩
+      refine ⟨applySym γ s, mem_allCodes _, ?_, ?_, ?_⟩
+      · exact (compatibleWithHistory_mapHistorySym_applySym_iff γ
+          (h := h) (s := s)).mpr hcompat
+      · intro he
+        exact hne (applySym_inj γ he)
+      · calc
+          feedback (applySym γ g) (applySym γ s) = feedback g s :=
+            feedback_applySym γ g s
+          _ = sc := hfb
+  cases hl : contextualResponsePossibleB (mapHistorySym γ h) (applySym γ g) sc with
+  | false =>
+    cases hr : contextualResponsePossibleB h g sc with
+    | false => rfl
+    | true =>
+      have hbad := hiff.mpr hr
+      rw [hl] at hbad
+      cases hbad
+  | true =>
+    cases hr : contextualResponsePossibleB h g sc with
+    | false =>
+      have hbad := hiff.mp hl
+      rw [hr] at hbad
+      cases hbad
+    | true => rfl
+
+/-- The ordered list of possible nonterminal responses transforms equivariantly. -/
+theorem contextualResponseScores_mapHistorySym_applySym {p c : Nat}
+    (γ : GameSym p c) (h : History p c) (g : Code p c) :
+    contextualResponseScores (mapHistorySym γ h) (applySym γ g) =
+      contextualResponseScores h g := by
+  unfold contextualResponseScores
+  induction validNonWinScores p c with
+  | nil => rfl
+  | cons sc scores ih =>
+    simp only [filterTrue]
+    rw [contextualResponsePossibleB_mapHistorySym_applySym γ]
+    exact congrArg (fun xs => if contextualResponsePossibleB h g sc then sc :: xs else xs) ih
+
 theorem mem_contextualResponseScores_iff {p c : Nat} {h : History p c}
     {g : Code p c} {sc : Score} :
     sc ∈ contextualResponseScores h g ↔
@@ -789,6 +988,55 @@ theorem le_maximumNatList_of_mem {xs : List Nat} {n : Nat} (h : n ∈ xs) :
       exact Nat.le_max_left _ _
     · exact Nat.le_trans (ih h) (Nat.le_max_right _ _)
 
+theorem maximumNatList_le_iff {xs : List Nat} {n : Nat} :
+    maximumNatList xs ≤ n ↔ ∀ x ∈ xs, x ≤ n := by
+  induction xs with
+  | nil => simp [maximumNatList]
+  | cons x xs ih =>
+    simp only [maximumNatList, Nat.max_le]
+    constructor
+    · rintro ⟨hx, htail⟩ y hy
+      cases hy with
+      | head => simpa using hx
+      | tail _ hmem => exact ih.mp htail y hmem
+    · intro hall
+      exact ⟨hall x (List.Mem.head _), ih.mpr (fun y hy => hall y (List.Mem.tail _ hy))⟩
+
+theorem list_map_eq_of_forall_mem {α β : Type} {xs : List α}
+    (f g : α → β) (h : ∀ x ∈ xs, f x = g x) : xs.map f = xs.map g := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    have hx := h x (List.Mem.head _)
+    have htail : ∀ y ∈ xs, f y = g y := fun y hy => h y (List.Mem.tail _ hy)
+    simp only [List.map_cons, hx, ih htail]
+
+theorem sumMap_congr_of_forall_mem {β : Type} (f g : β → Nat) (xs : List β)
+    (h : ∀ x ∈ xs, f x = g x) : sumMap f xs = sumMap g xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    have hx := h x (List.Mem.head _)
+    have htail : ∀ y ∈ xs, f y = g y := fun y hy => h y (List.Mem.tail _ hy)
+    simp only [sumMap, hx, ih htail]
+
+theorem maximumNatList_map_applySym_eq {p c : Nat} (γ : GameSym p c)
+    (f : Code p c → Nat) :
+    maximumNatList ((allCodes p c).map (fun g => f (applySym γ g))) =
+      maximumNatList ((allCodes p c).map f) := by
+  apply Nat.le_antisymm
+  · apply maximumNatList_le_iff.mpr
+    intro n hn
+    rcases List.mem_map.mp hn with ⟨g, hg, rfl⟩
+    apply le_maximumNatList_of_mem
+    exact List.mem_map.mpr ⟨applySym γ g, mem_allCodes _, rfl⟩
+  · apply maximumNatList_le_iff.mpr
+    intro n hn
+    rcases List.mem_map.mp hn with ⟨g, hg, rfl⟩
+    apply le_maximumNatList_of_mem
+    refine List.mem_map.mpr ⟨applySym γ.symm g, mem_allCodes _, ?_⟩
+    simp only [applySym_symm_right]
+
 theorem sumMap_const_zero {β : Type} (xs : List β) :
     sumMap (fun _ => 0) xs = 0 := by
   induction xs with
@@ -807,6 +1055,180 @@ def contextualCapacity {p c : Nat} (h : History p c) : Nat → Nat
       (if historyCompatibleB h g then 1 else 0) +
         sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
           (contextualResponseScores h g))
+
+/-- The executable capacity recurrence is invariant under simultaneous history/code symmetry. -/
+theorem contextualCapacity_mapHistorySym_applySym {p c : Nat} (γ : GameSym p c) :
+    ∀ h d, contextualCapacity (mapHistorySym γ h) d = contextualCapacity h d := by
+  intro h d
+  induction d generalizing h with
+  | zero => rfl
+  | succ d ih =>
+    cases d with
+    | zero =>
+      let fMap : Code p c → Nat := fun g =>
+        if historyCompatibleB (mapHistorySym γ h) g then 1 else 0
+      let fOrig : Code p c → Nat := fun g =>
+        if historyCompatibleB h g then 1 else 0
+      change maximumNatList ((allCodes p c).map fMap) =
+        maximumNatList ((allCodes p c).map fOrig)
+      have hlist : (allCodes p c).map fMap =
+          (allCodes p c).map (fun g => fOrig (applySym γ.symm g)) := by
+        apply list_map_eq_of_forall_mem
+        intro g _
+        have hbool : historyCompatibleB (mapHistorySym γ h) g =
+            historyCompatibleB h (applySym γ.symm g) := by
+          simpa only [applySym_symm_right] using
+            (historyCompatibleB_mapHistorySym_applySym γ
+              (h := h) (s := applySym γ.symm g))
+        simp only [fMap, fOrig, hbool]
+      calc
+        maximumNatList ((allCodes p c).map fMap) =
+            maximumNatList ((allCodes p c).map (fun g => fOrig (applySym γ.symm g))) :=
+          congrArg maximumNatList hlist
+        _ = maximumNatList ((allCodes p c).map fOrig) :=
+          maximumNatList_map_applySym_eq γ.symm fOrig
+    | succ d =>
+      let fMap : Code p c → Nat := fun g =>
+        (if historyCompatibleB (mapHistorySym γ h) g then 1 else 0) +
+          sumMap (fun sc => contextualCapacity
+            (mapHistorySym γ h ++ [(g, sc)]) (d + 1))
+            (contextualResponseScores (mapHistorySym γ h) g)
+      let fOrig : Code p c → Nat := fun g =>
+        (if historyCompatibleB h g then 1 else 0) +
+          sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
+            (contextualResponseScores h g)
+      change maximumNatList ((allCodes p c).map fMap) =
+        maximumNatList ((allCodes p c).map fOrig)
+      have hlist : (allCodes p c).map fMap =
+          (allCodes p c).map (fun g => fOrig (applySym γ.symm g)) := by
+        apply list_map_eq_of_forall_mem
+        intro g _
+        dsimp only [fMap, fOrig]
+        have hbool : historyCompatibleB (mapHistorySym γ h) g =
+            historyCompatibleB h (applySym γ.symm g) := by
+          simpa only [applySym_symm_right] using
+            (historyCompatibleB_mapHistorySym_applySym γ
+              (h := h) (s := applySym γ.symm g))
+        have hresponses : contextualResponseScores (mapHistorySym γ h) g =
+            contextualResponseScores h (applySym γ.symm g) := by
+          simpa only [applySym_symm_right] using
+            (contextualResponseScores_mapHistorySym_applySym γ h (applySym γ.symm g))
+        have hchild : ∀ sc ∈ contextualResponseScores h (applySym γ.symm g),
+            contextualCapacity (mapHistorySym γ h ++ [(g, sc)]) (d + 1) =
+              contextualCapacity (h ++ [(applySym γ.symm g, sc)]) (d + 1) := by
+          intro sc _
+          have hih := ih (h ++ [(applySym γ.symm g, sc)])
+          have hhist : mapHistorySym γ (h ++ [(applySym γ.symm g, sc)]) =
+              mapHistorySym γ h ++ [(g, sc)] := by
+            simp [mapHistorySym, applySym_symm_right]
+          rw [hhist] at hih
+          exact hih
+        have hsum :
+            sumMap (fun sc => contextualCapacity (mapHistorySym γ h ++ [(g, sc)]) (d + 1))
+                (contextualResponseScores (mapHistorySym γ h) g) =
+              sumMap (fun sc => contextualCapacity (h ++ [(applySym γ.symm g, sc)]) (d + 1))
+                (contextualResponseScores h (applySym γ.symm g)) := by
+          rw [hresponses]
+          exact sumMap_congr_of_forall_mem _ _ _ hchild
+        simp only [hbool, hsum]
+      calc
+        maximumNatList ((allCodes p c).map fMap) =
+            maximumNatList ((allCodes p c).map (fun g => fOrig (applySym γ.symm g))) :=
+          congrArg maximumNatList hlist
+        _ = maximumNatList ((allCodes p c).map fOrig) :=
+          maximumNatList_map_applySym_eq γ.symm fOrig
+
+/-- The value contributed by one particular guess in the capacity recurrence. -/
+def contextualGuessCapacity {p c : Nat} (h : History p c) : Nat → Code p c → Nat
+  | 0, _ => 0
+  | 1, g => if historyCompatibleB h g then 1 else 0
+  | d + 2, g =>
+      (if historyCompatibleB h g then 1 else 0) +
+        sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
+          (contextualResponseScores h g)
+
+theorem contextualCapacity_eq_max_contextualGuessCapacity {p c : Nat}
+    (h : History p c) (d : Nat) :
+    contextualCapacity h (d + 1) =
+      maximumNatList ((allCodes p c).map (contextualGuessCapacity h (d + 1))) := by
+  cases d <;> rfl
+
+/-- A single guess has the same recurrence value after simultaneously transforming history and guess. -/
+theorem contextualGuessCapacity_mapHistorySym_applySym {p c : Nat} (γ : GameSym p c) :
+    ∀ h d g,
+      contextualGuessCapacity (mapHistorySym γ h) d (applySym γ g) =
+        contextualGuessCapacity h d g := by
+  intro h d g
+  induction d generalizing h g with
+  | zero => rfl
+  | succ d ih =>
+    cases d with
+    | zero =>
+      change (if historyCompatibleB (mapHistorySym γ h) (applySym γ g) then 1 else 0) =
+        (if historyCompatibleB h g then 1 else 0)
+      rw [historyCompatibleB_mapHistorySym_applySym]
+    | succ d =>
+      change (if historyCompatibleB (mapHistorySym γ h) (applySym γ g) then 1 else 0) +
+          sumMap (fun sc => contextualCapacity
+            (mapHistorySym γ h ++ [(applySym γ g, sc)]) (d + 1))
+            (contextualResponseScores (mapHistorySym γ h) (applySym γ g)) =
+        (if historyCompatibleB h g then 1 else 0) +
+          sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
+            (contextualResponseScores h g)
+      have hresponses : contextualResponseScores (mapHistorySym γ h) (applySym γ g) =
+          contextualResponseScores h g :=
+        contextualResponseScores_mapHistorySym_applySym γ h g
+      have hchild : ∀ sc ∈ contextualResponseScores h g,
+          contextualCapacity (mapHistorySym γ h ++ [(applySym γ g, sc)]) (d + 1) =
+            contextualCapacity (h ++ [(g, sc)]) (d + 1) := by
+        intro sc _
+        have hcap := contextualCapacity_mapHistorySym_applySym γ
+          (h ++ [(g, sc)]) (d + 1)
+        have hhist : mapHistorySym γ (h ++ [(g, sc)]) =
+            mapHistorySym γ h ++ [(applySym γ g, sc)] := by
+          simp [mapHistorySym]
+        rw [hhist] at hcap
+        exact hcap
+      have hsum :
+          sumMap (fun sc => contextualCapacity
+            (mapHistorySym γ h ++ [(applySym γ g, sc)]) (d + 1))
+              (contextualResponseScores (mapHistorySym γ h) (applySym γ g)) =
+            sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
+              (contextualResponseScores h g) := by
+        rw [hresponses]
+        exact sumMap_congr_of_forall_mem _ _ _ hchild
+      rw [historyCompatibleB_mapHistorySym_applySym, hsum]
+
+/--
+If every legal guess is explicitly witnessed as a stabilizer-symmetry image of a listed
+representative, a bound checked on those representatives bounds the full capacity maximum.
+The coverage hypothesis is intentionally explicit; no external orbit generator is trusted.
+-/
+theorem contextualCapacity_le_of_stabilizerOrbitRepresentatives {p c : Nat}
+    {h : History p c} {depth bound : Nat} (hdepth : 1 ≤ depth)
+    (reps : List (Code p c))
+    (hcover : ∀ g ∈ allCodes p c,
+      ∃ r ∈ reps, ∃ γ : GameSym p c,
+        mapHistorySym γ h = h ∧ applySym γ r = g)
+    (hreps : ∀ r ∈ reps, contextualGuessCapacity h depth r ≤ bound) :
+    contextualCapacity h depth ≤ bound := by
+  cases depth with
+  | zero => omega
+  | succ d =>
+    rw [contextualCapacity_eq_max_contextualGuessCapacity h d]
+    apply maximumNatList_le_iff.mpr
+    intro n hn
+    rcases List.mem_map.mp hn with ⟨g, hg, rfl⟩
+    rcases hcover g hg with ⟨r, hr, γ, hfixed, hmap⟩
+    have hvalue : contextualGuessCapacity h (d + 1) g =
+        contextualGuessCapacity h (d + 1) r := by
+      calc
+        contextualGuessCapacity h (d + 1) g =
+            contextualGuessCapacity (mapHistorySym γ h) (d + 1) (applySym γ r) := by
+              rw [hfixed, hmap]
+        _ = contextualGuessCapacity h (d + 1) r :=
+          contextualGuessCapacity_mapHistorySym_applySym γ h (d + 1) r
+    exact hvalue ▸ hreps r hr
 
 theorem contextualCapacity_recurrence {p c : Nat} (h : History p c)
     (d : Nat) (g : Code p c) :
