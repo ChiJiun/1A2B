@@ -202,4 +202,149 @@ theorem compactNode7_contextualCapacity_two_le_of_rep_bounds (sc : Score) {bound
   exact contextualCapacity_le_of_stabilizerOrbitRepresentatives
     (hdepth := by omega) compactNode7Reps (compactNode7_orbit_coverage_at sc) hreps
 
+/-- Scan the candidate list once, retaining only the first occurrence of each non-winning
+    feedback score. The list is accumulated in reverse candidate order. -/
+def candidateFeedbackScores {p c : Nat} (g : Code p c) : List (Code p c) → List Score
+  | [] => []
+  | s :: ss =>
+      let rest := candidateFeedbackScores g ss
+      if s = g then rest else
+        if feedback g s ∈ rest then rest else feedback g s :: rest
+
+/-- A score occurs in the one-pass result exactly when a non-guess candidate produces it. -/
+theorem mem_candidateFeedbackScores {p c : Nat} (g : Code p c)
+    (C : List (Code p c)) (sc : Score) :
+    sc ∈ candidateFeedbackScores g C ↔
+      ∃ s ∈ C, s ≠ g ∧ feedback g s = sc := by
+  induction C with
+  | nil => simp [candidateFeedbackScores]
+  | cons s ss ih =>
+    by_cases hsg : s = g
+    · simp [candidateFeedbackScores, hsg, ih]
+    · by_cases hseen : feedback g s ∈ candidateFeedbackScores g ss
+      · simp only [candidateFeedbackScores, if_neg hsg, if_pos hseen]
+        constructor
+        · intro hm
+          rcases ih.mp hm with ⟨t, ht, htne, htfb⟩
+          exact ⟨t, List.mem_cons_of_mem _ ht, htne, htfb⟩
+        · rintro ⟨t, ht, htne, htfb⟩
+          cases ht with
+          | head =>
+            have hmem : sc ∈ candidateFeedbackScores g ss := by
+              rw [← htfb]
+              exact hseen
+            exact ih.mpr (ih.mp hmem)
+          | tail _ htail => exact ih.mpr ⟨t, htail, htne, htfb⟩
+      · simp only [candidateFeedbackScores, if_neg hsg, if_neg hseen]
+        constructor
+        · intro hm
+          cases hm with
+          | head => exact ⟨s, List.Mem.head _, hsg, rfl⟩
+          | tail _ htail =>
+            rcases ih.mp htail with ⟨t, ht, htne, htfb⟩
+            exact ⟨t, List.mem_cons_of_mem _ ht, htne, htfb⟩
+        · rintro ⟨t, ht, htne, htfb⟩
+          cases ht with
+          | head =>
+            cases htfb
+            exact List.Mem.head _
+          | tail _ htail =>
+            exact List.Mem.tail _ (ih.mpr ⟨t, htail, htne, htfb⟩)
+
+/-- The one-pass result has no repeated score, independent of candidate-list repetitions. -/
+theorem pairwiseDistinct_candidateFeedbackScores {p c : Nat}
+    (g : Code p c) (C : List (Code p c)) :
+    PairwiseDistinct (candidateFeedbackScores g C) := by
+  induction C with
+  | nil => exact .nil
+  | cons s ss ih =>
+    by_cases hsg : s = g
+    · simpa [candidateFeedbackScores, hsg] using ih
+    · by_cases hseen : feedback g s ∈ candidateFeedbackScores g ss
+      · simpa [candidateFeedbackScores, hsg, hseen] using ih
+      · have hcons : PairwiseDistinct (feedback g s :: candidateFeedbackScores g ss) :=
+          PairwiseDistinct.cons (by
+            intro y hy heq
+            subst y
+            exact hseen hy) ih
+        simpa [candidateFeedbackScores, hsg, hseen] using hcons
+
+theorem pairwiseDistinct_toListNodup {α : Type} {xs : List α}
+    (h : PairwiseDistinct xs) : xs.Nodup := by
+  induction h with
+  | nil => simp
+  | @cons x xs hne htail ih =>
+      simp only [List.nodup_cons]
+      constructor
+      · intro hx
+        exact hne x hx rfl
+      · exact ih
+
+/-- The one-pass output contains exactly the response scores in the original recurrence. -/
+theorem candidateFeedbackScores_length_eq_responseScores {p c : Nat}
+    (h : History p c) (g : Code p c)
+    (hvalid : PairwiseDistinct (validNonWinScores p c)) :
+    (candidateFeedbackScores g (contextualCandidateSet h)).length =
+      (contextualResponseScores h g).length := by
+  have hmem : ∀ sc, sc ∈ candidateFeedbackScores g (contextualCandidateSet h) ↔
+      sc ∈ contextualResponseScores h g := by
+    intro sc
+    constructor
+    · intro hscan
+      rcases (mem_candidateFeedbackScores g _ sc).mp hscan with
+        ⟨s, hs, hne, hfb⟩
+      have hv : feedback g s ∈ validNonWinScores p c :=
+        feedback_mem_validNonWinScores hne
+      rw [hfb] at hv
+      exact mem_contextualResponseScores_iff_candidateSet.mpr
+        ⟨hv, s, hs, hne, hfb⟩
+    · intro hresponse
+      rcases mem_contextualResponseScores_iff_candidateSet.mp hresponse with
+        ⟨_, s, hs, hne, hfb⟩
+      exact (mem_candidateFeedbackScores g _ sc).mpr ⟨s, hs, hne, hfb⟩
+  have hscanNodup := pairwiseDistinct_toListNodup
+    (pairwiseDistinct_candidateFeedbackScores g (contextualCandidateSet h))
+  have hresponsePD : PairwiseDistinct (contextualResponseScores h g) := by
+    unfold contextualResponseScores
+    exact distinct_filterTrue _ hvalid
+  have hresponseNodup := pairwiseDistinct_toListNodup hresponsePD
+  have hperm : List.Perm (candidateFeedbackScores g (contextualCandidateSet h))
+      (contextualResponseScores h g) :=
+    (List.perm_ext_iff_of_nodup hscanNodup hresponseNodup).2 hmem
+  exact hperm.length_eq
+
+/-- Shared-candidate CAP2 count using one candidate scan rather than one full scan per score. -/
+def contextualGuessCapacityTwoOnePassOnCandidates {p c : Nat} (h : History p c)
+    (C : List (Code p c)) (g : Code p c) : Nat :=
+  (if historyCompatibleB h g then 1 else 0) + (candidateFeedbackScores g C).length
+
+/-- Under distinct legal scores, the one-pass candidate count is exactly the depth-two
+    history-dependent capacity recurrence. -/
+theorem contextualGuessCapacity_two_eq_onePassCount {p c : Nat}
+    (h : History p c) (g : Code p c)
+    (hvalid : PairwiseDistinct (validNonWinScores p c)) :
+    contextualGuessCapacity h 2 g =
+      contextualGuessCapacityTwoOnePassOnCandidates h (contextualCandidateSet h) g := by
+  rw [contextualGuessCapacity_two_eq_response_count]
+  unfold contextualGuessCapacityTwoOnePassOnCandidates
+  rw [candidateFeedbackScores_length_eq_responseScores h g hvalid]
+
+theorem ab510_validNonWinScores_pairwiseDistinct :
+    PairwiseDistinct (validNonWinScores 5 10) := by
+  decide
+
+/-- A one-pass finite representative bound transfers to the complete node-7 capacity. -/
+theorem compactNode7_contextualCapacity_two_le_of_onePass_rep_bounds
+    (sc : Score) {bound : Nat}
+    (hreps : ∀ r ∈ compactNode7Reps,
+      contextualGuessCapacityTwoOnePassOnCandidates (compactNode7HistoryAt sc)
+        (contextualCandidateSet (compactNode7HistoryAt sc)) r ≤ bound) :
+    contextualCapacity (compactNode7HistoryAt sc) 2 ≤ bound := by
+  apply contextualCapacity_le_of_stabilizerOrbitRepresentatives
+    (hdepth := by omega) compactNode7Reps (compactNode7_orbit_coverage_at sc)
+  intro r hr
+  rw [contextualGuessCapacity_two_eq_onePassCount
+    (compactNode7HistoryAt sc) r ab510_validNonWinScores_pairwiseDistinct]
+  exact hreps r hr
+
 end ABVerify
