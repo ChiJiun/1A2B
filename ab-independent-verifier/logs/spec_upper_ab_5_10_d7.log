@@ -1,0 +1,17 @@
+CMD: C:\Users\USER\anaconda3\python.exe D:\Code\GitHub Desktop\1A2B\ab-independent-verifier\check_abproof_spec.py verify-upper D:\Code\GitHub Desktop\1A2B\ab-proof\results\ab_5_10\ab_5_10_upper_d7.strategy.cert
+EXIT_CODE: 0
+--- STDOUT ---
+STATUS: VERIFIED
+  mode: verify-upper
+  file: D:\Code\GitHub Desktop\1A2B\ab-proof\results\ab_5_10\ab_5_10_upper_d7.strategy.cert
+  sha256: a902c96b2355f4a968aa5da6d859ce0d5e0320b9415ffe8c21e4ad892102d705
+  p: 5
+  c: 10
+  depth: 7
+  nodes: 32929
+  secrets_checked: 30240
+  max_steps: 7
+  avg_steps: 5.9317
+  unreachable_nodes: 0
+  elapsed_s: 0.4473
+--- STDERR ---

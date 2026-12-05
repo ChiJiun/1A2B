@@ -1,0 +1,50 @@
+{
+  "p": 4,
+  "c": 7,
+  "secret_count": 840,
+  "nonterm_feedbacks": 12,
+  "mode": "exact",
+  "command": "D:\\cargo-target\\release\\ab-solver.exe solve --p 4 --c 7 --threads 12 --out-dir D:\\Code\\GitHub Desktop\\1A2B\\ab-proof\\results\\comparative --mode exact --leaf-depth 3 --quiet",
+  "threads": 12,
+  "refute_leaf_depth": 3,
+  "lower_bound": 6,
+  "upper_bound": 6,
+  "exact_value": 6,
+  "cap_table": {
+    "cap2_global": 13,
+    "cap3_global": 101,
+    "cap4_global": 494,
+    "cap5_global_ub": 840
+  },
+  "timing_seconds": {
+    "capacity": 0.039316,
+    "lower_search": 0.068471,
+    "upper_search": 0.009237,
+    "total": 0.121218
+  },
+  "peak_memory_bytes": 5988352,
+  "peak_memory_mb": 5.711,
+  "stats": {
+    "states_explored": 1442,
+    "canonical_states_stored": 271,
+    "memo_hits": 157,
+    "memo_misses": 317,
+    "pruned_cand_count": 699,
+    "pruned_info_bound": 0,
+    "pruned_cap_bound": 0,
+    "pruned_bucket_cap": 5158,
+    "pruned_dominated": 1211,
+    "guesses_total_before_sym": 663600,
+    "guesses_after_sym": 320635,
+    "base2_checks": 209,
+    "base3_checks": 269
+  },
+  "certificates": {
+    "strategy_path": "D:\\Code\\GitHub Desktop\\1A2B\\ab-proof\\results\\comparative\\ab_4_7_upper_d6.strategy.cert",
+    "strategy_nodes": 1052,
+    "strategy_sha256": "7873e6405a0a1d1c808431c7d49798e2f86ca534d1b4809c1864e80e4d32b832",
+    "refute_path": "D:\\Code\\GitHub Desktop\\1A2B\\ab-proof\\results\\comparative\\ab_4_7_lower_d5.refute.cert",
+    "refute_nodes": 4,
+    "refute_sha256": "eb9a209b2eabeb367d213fa9d9097f5bfcb41c2709a7e339a47f48924df02866"
+  }
+}

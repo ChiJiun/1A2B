@@ -1,0 +1,5 @@
+CMD: C:\Users\USER\anaconda3\python.exe D:\Code\GitHub Desktop\1A2B\ab-independent-verifier\check_abproof_spec.py verify-lower C:\Users\USER\AppData\Local\Temp\tmp108c037m\tamper_lower_cap.refute.cert
+EXIT_CODE: 1
+--- STDOUT ---
+--- STDERR ---
+REJECTED: CAP failed at node 0: d=6, |S|=120 <= UB_cap=120

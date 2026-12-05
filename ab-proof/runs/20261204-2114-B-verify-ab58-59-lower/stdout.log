@@ -1,0 +1,6 @@
+﻿[2026-12-04 21:17:03] START job 20261204-2114-B-verify-ab58-59-lower PID=57912 threads=8 timeout=1800s
+[2026-12-04 21:17:03] RUNNING ab_5_9_d6 (D:\Code\GitHub Desktop\1A2B\ab-proof\results\ab_5_9\ab_5_9_lower_d6.refute.cert)
+[2026-12-04 21:18:25] FINISHED ab_5_9_d6 exit=0: VERIFIED LOWER BOUND: AB(5,9) > 6 (i.e. >= 7) | branch=30 cap=73268 base3=21450 base2=0 base1=0 base0=0 iso=0 | time=81.458s | sha256=a06394e425d6250ba5635130a654d2b1edad30dd6fecc8b078ca733fb26f7fab
+[2026-12-04 21:18:25] RUNNING ab_5_8_d6 (D:\Code\GitHub Desktop\1A2B\ab-proof\results\ab_5_8\ab_5_8_lower_d6.refute.cert)
+[2026-12-04 21:29:50] FINISHED ab_5_8_d6 exit=0: VERIFIED LOWER BOUND: AB(5,8) > 6 (i.e. >= 7) | branch=32 cap=21527 base3=44449 base2=0 base1=0 base0=0 iso=0 | time=684.620s | sha256=18e23effd5d93798ed8073779d55dced3d38a608b6a24a179b7f8b20433e1b1c
+[2026-12-04 21:29:50] DONE exit=0

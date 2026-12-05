@@ -1,0 +1,50 @@
+{
+  "p": 5,
+  "c": 11,
+  "secret_count": 55440,
+  "nonterm_feedbacks": 19,
+  "mode": "upper",
+  "command": "D:\\cargo-target\\release\\ab-solver.exe solve --p 5 --c 11 --threads 6 --out-dir results/ab_5_11 --mode upper --depth 8 --upper-beam 4",
+  "threads": 6,
+  "refute_leaf_depth": 3,
+  "lower_bound": 6,
+  "upper_bound": 8,
+  "exact_value": null,
+  "cap_table": {
+    "cap2_global": 20,
+    "cap3_global": 251,
+    "cap4_global": 2472,
+    "cap5_global_ub": 18494
+  },
+  "timing_seconds": {
+    "capacity": 1.880425,
+    "lower_search": 0.000000,
+    "upper_search": 45.516858,
+    "total": 47.533281
+  },
+  "peak_memory_bytes": 37371904,
+  "peak_memory_mb": 35.641,
+  "stats": {
+    "states_explored": 20333,
+    "canonical_states_stored": 15272,
+    "memo_hits": 2294,
+    "memo_misses": 15572,
+    "pruned_cand_count": 910,
+    "pruned_info_bound": 0,
+    "pruned_cap_bound": 0,
+    "pruned_bucket_cap": 1262125,
+    "pruned_dominated": 17667725,
+    "guesses_total_before_sym": 939375360,
+    "guesses_after_sym": 814839586,
+    "base2_checks": 2467,
+    "base3_checks": 0
+  },
+  "certificates": {
+    "strategy_path": "results/ab_5_11\\ab_5_11_upper_d8.strategy.cert",
+    "strategy_nodes": 70932,
+    "strategy_sha256": "a8c68694da283b9c7e2327f126154ef4840bc1f9b6daa9338b996dbcd03328a5",
+    "refute_path": null,
+    "refute_nodes": 0,
+    "refute_sha256": null
+  }
+}

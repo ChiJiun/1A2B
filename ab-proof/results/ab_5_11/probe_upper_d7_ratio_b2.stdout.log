@@ -1,0 +1,2 @@
+UPPER BOUND FAILED: AB(5,11) > 7 (12.850s)
+SUMMARY AB(5,11) | N=55440 | LB=6 | UB=None | EXACT=None | states=13064 | canon=3234 | time=14.412s | peak_mem=22.59MB

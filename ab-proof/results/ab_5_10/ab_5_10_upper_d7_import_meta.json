@@ -1,0 +1,11 @@
+{
+  "p": 5,
+  "c": 10,
+  "depth": 7,
+  "nodes": 32929,
+  "provenance": "imported from Lane A xcheck JSON and independently verified by ab-verifier",
+  "source_path": "D:\\Code\\GitHub Desktop\\1A2B\\ab5\\out\\xcheck\\ab_5_10_upper_k7.json",
+  "source_sha256": "41eaab327095fd5e5c2f3f9460681a16dcaa4664022a64a4641add6c5342f8e1",
+  "output_path": "D:\\Code\\GitHub Desktop\\1A2B\\ab-proof\\results\\ab_5_10\\ab_5_10_upper_d7.strategy.cert",
+  "output_sha256": "a902c96b2355f4a968aa5da6d859ce0d5e0320b9415ffe8c21e4ad892102d705"
+}
