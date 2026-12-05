@@ -1147,6 +1147,29 @@ def contextualGuessCapacity {p c : Nat} (h : History p c) : Nat → Code p c →
         sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
           (contextualResponseScores h g)
 
+/-- Bound one guess by explicit capacity bounds for every non-winning feedback bucket. -/
+theorem contextualGuessCapacity_le_of_responseBounds {p c : Nat}
+    (h : History p c) (g : Code p c) (d : Nat) (B : Score → Nat)
+    (hchild : ∀ sc ∈ contextualResponseScores h g,
+      contextualCapacity (h ++ [(g, sc)]) d ≤ B sc) :
+    contextualGuessCapacity h (d + 1) g ≤
+      (if historyCompatibleB h g then 1 else 0) +
+        sumMap B (contextualResponseScores h g) := by
+  cases d with
+  | zero =>
+    change (if historyCompatibleB h g then 1 else 0) ≤
+      (if historyCompatibleB h g then 1 else 0) +
+        sumMap B (contextualResponseScores h g)
+    omega
+  | succ d =>
+    change (if historyCompatibleB h g then 1 else 0) +
+        sumMap (fun sc => contextualCapacity (h ++ [(g, sc)]) (d + 1))
+          (contextualResponseScores h g) ≤
+      (if historyCompatibleB h g then 1 else 0) +
+        sumMap B (contextualResponseScores h g)
+    exact Nat.add_le_add_left
+      (sumMap_le_of_pointwise _ _ _ hchild) _
+
 theorem sumMap_le_length_of_pointwise_le_one {β : Type} (f : β → Nat)
     (xs : List β) (h : ∀ x ∈ xs, f x ≤ 1) : sumMap f xs ≤ xs.length := by
   induction xs with
@@ -1323,6 +1346,50 @@ theorem contextualSolvableSet_length_le_contextualCapacity {p c : Nat}
   exact contextualSolvableSet_length_le_of_contextualResponseScores
     (cap := contextualCapacity) (contextualCapacity_recurrence)
     hconsistent hpd hsol
+
+/-- Remove a fixed history prefix from a longer history. -/
+def stripHistoryPrefix {α : Type} : List α → List α → List α
+  | [], xs => xs
+  | _ :: _, [] => []
+  | _ :: hs, _ :: xs => stripHistoryPrefix hs xs
+
+theorem stripHistoryPrefix_append {α : Type} (pre rest : List α) :
+    stripHistoryPrefix pre (pre ++ rest) = rest := by
+  induction pre generalizing rest with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.cons_append, stripHistoryPrefix]
+    exact ih rest
+
+/-- Any fresh-state strategy can be replayed after a fixed history by ignoring that prefix. -/
+theorem solvableSet_to_contextualSolvableSet {p c : Nat}
+    {h : History p c} {C : List (Code p c)} {d : Nat}
+    (hsol : SolvableSet C d) : ContextualSolvableSet h C d := by
+  rcases hsol with ⟨σ, hσ⟩
+  let τ : Strategy p c := fun hs => σ (stripHistoryPrefix h hs)
+  refine ⟨τ, ?_⟩
+  intro s hs
+  have hshift : (fun rest => τ (h ++ rest)) = σ := by
+    funext rest
+    simp [τ, stripHistoryPrefix_append]
+  have hleft : solvesFrom (fun rest => τ (h ++ rest)) s [] d := by
+    rw [hshift]
+    exact hσ s hs
+  simpa using (solvesFrom_shift τ s h [] d).mp hleft
+
+/-- A strict contextual-capacity bound refutes fresh-state solvability of a consistent set. -/
+theorem unsolvable_of_contextualCapacity_lt {p c : Nat}
+    {h : History p c} {C : List (Code p c)} {d : Nat}
+    (hconsistent : ∀ s ∈ C, compatibleWithHistory h s)
+    (hpd : PairwiseDistinct C)
+    (hgt : contextualCapacity h d < C.length) :
+    ¬ SolvableSet C d := by
+  intro hsol
+  have hctx : ContextualSolvableSet h C d :=
+    solvableSet_to_contextualSolvableSet hsol
+  have hle := contextualSolvableSet_length_le_contextualCapacity
+    hconsistent hpd hctx
+  omega
 
 theorem ab510_solvableSet_two_length_le {C : List (Code 5 10)}
     (hpd : PairwiseDistinct C) (hsol : ContextualSolvableSet [] C 2) :
