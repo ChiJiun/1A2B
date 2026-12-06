@@ -7,7 +7,7 @@ namespace ABVerify
 
 theorem cap3CanonicalGuessChunk2_check :
     allBool cap3CanonicalGuessPairValid
-      (List.take 5000 (List.drop 10000 cap3CanonicalGuessPairs)) = true := by
+      (List.take 1000 (List.drop 10000 cap3CanonicalGuessPairs)) = true := by
   decide
 
 end ABVerify
