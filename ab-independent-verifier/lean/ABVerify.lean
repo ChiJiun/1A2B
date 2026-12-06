@@ -5,6 +5,7 @@ import ABVerify.UpperChecker
 import ABVerify.LowerChecker
 import ABVerify.AB510LowerCapLeaves
 import ABVerify.AB510Cap3SolvableSets
+import ABVerify.AB510Cap3Branch
 import ABVerify.CompactOrbitNode7
 import ABVerify.CompactOrbitCap2
 import ABVerify.CompactOrbitCap2Table
