@@ -26,6 +26,15 @@ def ab510Cap3SlicesBySizes {α : Type} (xs : List α) : List Nat → List α
   | [] => []
   | size :: sizes => xs.take size ++ ab510Cap3SlicesBySizes (xs.drop size) sizes
 
+theorem ab510Cap3SlicesBySizesAppend {α : Type} (xs : List α) (sizes₁ sizes₂ : List Nat) :
+    ab510Cap3SlicesBySizes xs (sizes₁ ++ sizes₂) =
+      ab510Cap3SlicesBySizes xs sizes₁ ++
+        ab510Cap3SlicesBySizes (xs.drop sizes₁.sum) sizes₂ := by
+  induction sizes₁ generalizing xs with
+  | nil => simp [ab510Cap3SlicesBySizes]
+  | cons size sizes ih =>
+    simp [ab510Cap3SlicesBySizes, ih, List.drop_drop, List.append_assoc]
+
 theorem ab510Cap3SlicesBySizesAppendDrop {α : Type} (xs : List α) (sizes : List Nat) :
     ab510Cap3SlicesBySizes xs sizes ++ xs.drop sizes.sum = xs := by
   induction sizes generalizing xs with
